@@ -43,7 +43,7 @@ Planejamento aprovado: documento "Xadrez 2.0 — Planejamento da Fase 4". A fase
 - **Arquivos**: `src/modules/clock/view.ts` (o que a tela mostra: destaque, pouco tempo, personalizado), `src/app/playStore.ts` (relógio na partida), `src/app/screens/Play.tsx`, `src/app/sounds.ts`, `src/styles/global.css`, ícones novos em `Icon.tsx`. Ganchos de teste (só com `?teste=1`) para jogar partidas inteiras rápido.
 - **Testes de unidade** (`tests/unit/fase4c.test.ts`, 4): limite de pouco tempo dos 10 controles; mostrador alternando e com incremento; décimos, pouco tempo e zerado; personalizado (aceita e recusa, com mensagens).
 - **Testes no navegador** (`tests/e2e/relogio-4c.spec.ts`, 9 × 3 tamanhos = 27): escolha do tempo e personalizado; alternância e incremento (3+2); usuário de pretas (1+1) e virar; perda por tempo do usuário (relógio vermelho, décimos, tabuleiro travado, partida salva); perda por tempo do computador enquanto pensa; **partida completa com relógio (2+1) até o fim**, conferindo o saldo de cada lance e os relógios congelados; **partida completa sem relógio** com pausa (inclusive no meio do cálculo), continuar e desfazer; sons desligados por padrão e guardados; responsividade em pé e deitado. Os testes de perda por tempo adiantam o relógio do navegador para não esperar minutos reais.
-- **Resultado:** RESULTADO_4C
+- **Resultado:** GitHub Actions verde (run 49595369982): tipos e montagem oficial OK, 81 testes de unidade (77 anteriores + 4) e 125 no navegador (98 anteriores + 27 da 4C), incluindo os testes sem internet.
 
 ## Próximas etapas
 
