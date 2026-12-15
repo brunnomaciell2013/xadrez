@@ -1,0 +1,4 @@
+{
+  "type": "commonjs",
+  "description": "Faz o Node ler o stockfish-18-lite-single.js como script comum (o navegador ignora este arquivo). Usado nos testes com o motor real."
+}

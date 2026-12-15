@@ -54,16 +54,31 @@ export function readLegacy(ls: StorageLike): LegacyData {
 }
 
 /**
+ * Escolhe entre duas cópias da MESMA partida.
+ * Regra: vence a salva por último (`updatedAt` maior). Se nenhuma tem data, vence a mais completa
+ * (com análise salva), como na versão 6. Devolve `null` se a cópia nova não deve substituir a atual.
+ */
+export function newerGame(current: GameRecord, incoming: GameRecord): GameRecord | null {
+  const a = current.updatedAt, b = incoming.updatedAt;
+  if (typeof a === 'number' || typeof b === 'number') {
+    if ((b ?? -1) > (a ?? -1)) return { ...current, ...incoming };
+    return null;
+  }
+  return JSON.stringify(incoming).length > JSON.stringify(current).length ? { ...current, ...incoming } : null;
+}
+
+/**
  * Junta partidas sem duplicar: mesma identificação = mesma partida.
- * Se a mesma partida existe dos dois lados, fica a versão com mais informação (análise salva).
+ * Se a mesma partida existe dos dois lados, fica a mais recente (ver `newerGame`).
  */
 export function mergeGames(current: GameRecord[], incoming: GameRecord[]): { merged: GameRecord[]; added: number; updated: number } {
   const byId = new Map(current.map((g) => [g.id, g]));
   let added = 0, updated = 0;
   for (const g of incoming) {
     const old = byId.get(g.id);
-    if (!old) { byId.set(g.id, g); added++; }
-    else if (JSON.stringify(g).length > JSON.stringify(old).length) { byId.set(g.id, { ...old, ...g }); updated++; }
+    if (!old) { byId.set(g.id, g); added++; continue; }
+    const win = newerGame(old, g);
+    if (win) { byId.set(g.id, win); updated++; }
   }
   return { merged: [...byId.values()].sort((a, b) => a.date - b.date), added, updated };
 }

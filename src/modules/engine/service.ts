@@ -20,11 +20,15 @@ type WorkerLike = Pick<Worker, 'postMessage' | 'terminate'> & { onmessage: ((e: 
 export class EngineService {
   readonly limits: Limits;
   name = '';
+  /** Quantas vezes o motor precisou ser reiniciado depois de travar (útil para diagnóstico). */
+  restarts = 0;
   private w: WorkerLike | null = null;
+  private crashed = false;
+  private starting: Promise<string> | null = null;
   private listeners = new Set<(line: string) => void>();
+  private failCurrent: ((e: Error) => void) | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private multipv = 1;
-
   private makeWorker: () => WorkerLike;
 
   constructor(makeWorker: () => WorkerLike, limits?: Limits) {
@@ -32,20 +36,48 @@ export class EngineService {
     this.limits = limits ?? limitsFor(detectDevice());
   }
 
-  /** Cria o motor e espera ele responder "pronto". Rejeita se não responder em `timeoutMs`. */
-  async start(timeoutMs = 20000): Promise<string> {
+  /**
+   * Cria o motor e espera ele responder "pronto". Rejeita se não responder em `timeoutMs`.
+   * Etapa 2A: várias chamadas ao mesmo tempo compartilham UMA inicialização (antes criavam
+   * vários motores); se falhar, a próxima chamada tenta de novo.
+   */
+  start(timeoutMs = 20000): Promise<string> {
+    if (this.starting) return this.starting;          // já está iniciando: espera a mesma inicialização
+    if (this.w && !this.crashed) return Promise.resolve(this.name);
+    const p = this.boot(timeoutMs);
+    this.starting = p;
+    p.then(() => { this.starting = null; }, () => { this.starting = null; });
+    return p;
+  }
+
+  private async boot(timeoutMs: number): Promise<string> {
+    if (this.w) { try { this.w.terminate(); } catch { /* já parado */ } }
+    this.multipv = 1;
+    this.crashed = false;
     const w = this.makeWorker();
     this.w = w;
     w.onmessage = (e) => { const line = String(e.data); this.listeners.forEach((f) => f(line)); };
-    await this.until((l) => { if (l.startsWith('id name ')) this.name = l.slice(8); return l === 'uciok'; }, () => this.send('uci'), timeoutMs, w);
-    this.send(`setoption name Hash value ${this.limits.hashMB}`);
-    await this.until((l) => l === 'readyok', () => this.send('isready'), timeoutMs, w);
+    // vigia permanente: se o motor quebrar a qualquer momento, a espera atual falha na hora
+    w.onerror = (e) => {
+      if (this.w !== w) return;
+      this.crashed = true;
+      this.failCurrent?.(new Error('o motor parou de funcionar: ' + (e?.message || 'erro desconhecido')));
+    };
+    try {
+      await this.until((l) => { if (l.startsWith('id name ')) this.name = l.slice(8); return l === 'uciok'; }, () => this.send('uci'), timeoutMs);
+      this.send(`setoption name Hash value ${this.limits.hashMB}`);
+      await this.until((l) => l === 'readyok', () => this.send('isready'), timeoutMs);
+    } catch (e) {
+      this.crashed = true;
+      throw e;
+    }
     return this.name;
   }
 
   stop(): void { this.send('stop'); }
-  quit(): void { this.w?.terminate(); this.w = null; }
-  get ready(): boolean { return !!this.w; }
+  quit(): void { try { this.w?.terminate(); } catch { /* já parado */ } this.w = null; this.crashed = false; }
+  /** Pronto = existe motor e ele não travou. */
+  get ready(): boolean { return !!this.w && !this.crashed; }
 
   /** Busca na posição. Pedidos são atendidos em ordem, um por vez. */
   search(pos: Position, opt: SearchOptions = {}): Promise<SearchResult> {
@@ -57,6 +89,8 @@ export class EngineService {
 
   private async runSearch(pos: Position, opt: SearchOptions): Promise<SearchResult> {
     if (!this.w) throw new Error('motor não iniciado');
+    if (this.crashed) this.restarts++;          // travou antes: reinicia sozinho
+    await this.start();
     const mpv = opt.multipv ?? 1;
     this.send(`setoption name Skill Level value ${opt.skill ?? 20}`);
     if (mpv !== this.multipv) { this.send(`setoption name MultiPV value ${mpv}`); this.multipv = mpv; }
@@ -68,13 +102,18 @@ export class EngineService {
     const best = new Map<number, InfoLine>();
     const t0 = performance.now();
     let bm: string | null = null;
-    await this.until((l) => {
-      const info = parseInfo(l);
-      if (info) { best.set(info.multipv, info); opt.onInfo?.(info); return false; }
-      const b = parseBestmove(l);
-      if (b) { bm = b.bestmove; return true; }
-      return false;
-    }, () => this.send(go), movetime + 15000);
+    try {
+      await this.until((l) => {
+        const info = parseInfo(l);
+        if (info) { best.set(info.multipv, info); opt.onInfo?.(info); return false; }
+        const b = parseBestmove(l);
+        if (b) { bm = b.bestmove; return true; }
+        return false;
+      }, () => this.send(go), movetime + 15000);
+    } catch (e) {
+      this.crashed = true;   // não respondeu ou quebrou: o próximo pedido reinicia o motor
+      throw e;
+    }
     const lines = [...best.values()].sort((a, b) => a.multipv - b.multipv)
       .map((i) => ({ move: i.pv[0], score: i.score, pv: i.pv, depth: i.depth }));
     return { bestmove: bm ?? lines[0]?.move ?? null, lines, depth: lines[0]?.depth ?? 0, ms: Math.round(performance.now() - t0) };
@@ -82,13 +121,20 @@ export class EngineService {
 
   private send(cmd: string) { this.w?.postMessage(cmd); }
 
-  private until(done: (line: string) => boolean, kick: () => void, timeoutMs: number, w = this.w): Promise<void> {
+  private until(done: (line: string) => boolean, kick: () => void, timeoutMs: number): Promise<void> {
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.listeners.delete(f); reject(new Error('o motor não respondeu a tempo')); }, timeoutMs);
-      const f = (line: string) => { if (done(line)) { clearTimeout(timer); this.listeners.delete(f); resolve(); } };
+      const finish = (err?: Error) => {
+        clearTimeout(timer);
+        this.listeners.delete(f);
+        if (this.failCurrent === onFail) this.failCurrent = null;
+        if (err) reject(err); else resolve();
+      };
+      const onFail = (e: Error) => finish(e);
+      const timer = setTimeout(() => finish(new Error('o motor não respondeu a tempo')), timeoutMs);
+      const f = (line: string) => { if (done(line)) finish(); };
       this.listeners.add(f);
-      if (w) w.onerror = (e) => { clearTimeout(timer); this.listeners.delete(f); reject(new Error('falha ao carregar o motor: ' + (e.message || 'erro desconhecido'))); };
-      kick();
+      this.failCurrent = onFail;
+      try { kick(); } catch (e) { finish(new Error('falha ao falar com o motor: ' + (e as Error).message)); }
     });
   }
 }

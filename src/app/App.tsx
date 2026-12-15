@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { getEngine, initStorage, storage } from './services.ts';
 import { START_FEN } from '../modules/rules/index.ts';
 import { formatScore } from '../modules/engine/uci.ts';
-import { StorageFullError, type GameRecord } from '../modules/storage/index.ts';
+import { StorageFullError, StorageUnavailableError, onDbBlocked, type GameRecord } from '../modules/storage/index.ts';
 import type { MigrationReport } from '../modules/storage/index.ts';
 import { registerPwa } from './pwa.ts';
 
@@ -28,13 +28,16 @@ export function App() {
   const [st, setSt] = useState<StorageState>({ status: 'carregando' });
   const [notice, setNotice] = useState<string | null>(null);
   const [update, setUpdate] = useState<(() => void) | null>(null);
+  const [dbBlocked, setDbBlocked] = useState(false);
+
+  useEffect(() => onDbBlocked(setDbBlocked), []);
 
   useEffect(() => { void registerPwa((apply) => setUpdate(() => apply)); }, []);
 
   useEffect(() => {
     let alive = true;
     const engine = getEngine();
-    (engine.ready ? Promise.resolve(engine.name) : engine.start())
+    engine.start()
       .then(async (name) => {
         const r = await engine.search({ startFen: START_FEN, moves: [] }, { movetimeMs: 800, multipv: 1 });
         if (alive) setEng({ status: 'pronto', name, detail: `melhor lance ${r.bestmove} · ${formatScore(r.lines[0]?.score ?? {})} · profundidade ${r.depth} em ${r.ms} ms` });
@@ -49,11 +52,14 @@ export function App() {
   async function saveTestGame() {
     const g: GameRecord = { kind: 'game', id: 'teste-' + Date.now(), date: Date.now(), startFen: START_FEN, moves: [{ uci: 'e2e4', san: 'e4' }], userColor: 'w', result: '*' };
     try {
-      await storage.saveGame(g);
-      setSt((s) => ({ ...s, games: (s.games ?? 0) + 1 }));
-      setNotice('Partida de teste salva.');
+      const { lowSpace } = await storage.saveGame(g);
+      const space = await storage.spaceInfo();
+      setSt((s) => ({ ...s, games: (s.games ?? 0) + 1, space }));
+      setNotice(lowSpace ? 'Partida de teste salva. Atenção: o espaço do aparelho está quase acabando; faça um backup.' : 'Partida de teste salva.');
     } catch (e) {
-      setNotice(e instanceof StorageFullError ? 'Sem espaço no aparelho: a partida não foi salva. Faça um backup e apague partidas antigas.' : 'Erro ao salvar: ' + (e as Error).message);
+      setNotice(e instanceof StorageFullError ? 'Sem espaço no aparelho: a partida não foi salva. Faça um backup e apague partidas antigas.'
+        : e instanceof StorageUnavailableError ? e.message
+        : 'Erro ao salvar: ' + (e as Error).message);
     }
   }
 
@@ -67,6 +73,8 @@ export function App() {
         ))}
       </nav>
       <main className="content">
+        {dbBlocked && <p className="notice" role="alert" data-testid="db-blocked">O app está aberto em outra aba com uma versão diferente. Feche as outras abas para continuar.</p>}
+        {st.space?.nearlyFull && <p className="notice" role="alert" data-testid="low-space">Espaço quase acabando neste aparelho ({st.space.freeMB.toFixed(0)} MB livres). Faça um backup e apague partidas antigas.</p>}
         {update && <p className="notice" role="alert">Há uma versão nova do app. <button className="btn" onClick={update}>Atualizar agora</button></p>}
         {view === 'inicio' ? (
           <section>

@@ -13,6 +13,7 @@ export interface GameRecord {
   reason?: string;
   headers?: Record<string, string>;   // novo: nomes e evento de um PGN importado
   summary?: Record<string, unknown>;  // resumo da análise (precisão, rating…)
+  updatedAt?: number;                 // novo: quando foi salva pela última vez (decide qual cópia é a mais recente)
   [extra: string]: unknown;           // campos antigos são preservados como vieram
 }
 
@@ -48,5 +49,13 @@ export class StorageFullError extends Error {
   constructor(message = 'Sem espaço no aparelho para salvar.') {
     super(message);
     this.name = 'StorageFullError';
+  }
+}
+
+/** Erro lançado quando o navegador não deixa usar o banco (ex.: modo privado de alguns navegadores). */
+export class StorageUnavailableError extends Error {
+  constructor(message = 'Este navegador não está deixando o app guardar dados (talvez esteja em modo privado). Exporte a partida para não perdê-la.') {
+    super(message);
+    this.name = 'StorageUnavailableError';
   }
 }
