@@ -28,7 +28,7 @@ Planejamento aprovado: documento "Xadrez 2.0 — Planejamento da Fase 4". A fase
 - **Computador economiza tempo:** pensa no máximo o tempo do nível, 1/40 do que resta (com folga de 0,15 s para a comunicação com o Stockfish) mais 80% do incremento, e nunca mais que metade do que resta. Simulado com 80 ms de atraso real: 1+0 aguenta 120 lances dele; 1+1 e 3+2, 300 lances.
 - **Testes de unidade** (`tests/unit/fase4b.test.ts`, 13): controles; primeiro lance grátis; incremento exato em todos os controles (80 lances cada, com conferência do saldo); perda por tempo no milissegundo; material insuficiente (rei só, cavalo, bispos da mesma cor e de cores diferentes, torre, peão); resultado salvo; retomada após 2 min e após 6 h fechado; horário voltando para trás; parar congela; tempo do computador; mostrador; rede bloqueada; **precisão real: erro ≤ 0,1 s em 10 s** com tiques irregulares e travamento de 1,5 s.
 - **Testes no navegador** (`tests/e2e/relogio-4b.spec.ts`, nos 3 tamanhos, app montado oficial): precisão com o processador 4× mais lento; fechar o navegador por completo e reabrir **sem internet** — o tempo continuou correndo e a perda por tempo de 1+0 foi detectada ao reabrir. O relógio só aparece para testes com `?teste=1`.
-- **Resultado local:** 77 testes de unidade verdes (64 anteriores + 13). Navegador: conferido no GitHub Actions (ver abaixo).
+- **Resultado:** GitHub Actions verde (run 49587930301): 77 testes de unidade (64 anteriores + 13) e 98 no navegador (92 anteriores + 6 da 4B), tipos e montagem oficial OK.
 
 ## Próximas etapas
 
