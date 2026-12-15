@@ -9,6 +9,7 @@ import type { StorageState } from '../App.tsx';
 import type { GameRecord } from '../../modules/storage/index.ts';
 import type { ThemeChoice } from '../theme.ts';
 import { isTestMode } from '../testHooks.ts';
+import { getPlayState, subscribePlay } from '../playStore.ts';
 
 interface EngineState { status: 'carregando' | 'pronto' | 'erro'; name?: string; detail?: string }
 
@@ -32,6 +33,9 @@ const RESULT: Record<string, string> = { '1-0': 'vitória das brancas', '0-1': '
 export function Home({ st, onSaveTest, onTheme, theme }: { st: StorageState; onSaveTest: () => void; onTheme: () => void; theme: ThemeChoice }) {
   const [eng, setEng] = useState<EngineState>({ status: 'carregando' });
   const [last, setLast] = useState<GameRecord | null>(null);
+  // etapa 4D: se há partida em andamento (inclusive retomada ao abrir o app), o botão Jogar leva de volta a ela
+  const [ongoing, setOngoing] = useState(() => { const g = getPlayState().game; return !!g && !g.s.status(); });
+  useEffect(() => subscribePlay(() => { const g = getPlayState().game; setOngoing(!!g && !g.s.status()); }), []);
 
   useEffect(() => {
     let alive = true;
@@ -51,7 +55,7 @@ export function Home({ st, onSaveTest, onTheme, theme }: { st: StorageState; onS
         <p className="muted">Jogue contra o Stockfish 18, analise as suas partidas e aprenda com cada lance. Tudo no seu aparelho, gratuito e sem internet.</p>
       </header>
       <div className="actions">
-        <button className="action primary" onClick={() => go('jogar')} data-testid="go-play"><Icon name="jogar" size={28} /><span><b>Jogar</b><small>Partida contra o computador</small></span></button>
+        <button className="action primary" onClick={() => go('jogar')} data-testid="go-play"><Icon name="jogar" size={28} /><span><b>{ongoing ? 'Continuar partida' : 'Jogar'}</b><small>{ongoing ? 'Você tem uma partida em andamento' : 'Partida contra o computador'}</small></span></button>
         <button className="action" onClick={() => go('analisar')} data-testid="go-analyze"><Icon name="analisar" size={28} /><span><b>Analisar</b><small>Tabuleiro com o Stockfish</small></span></button>
         <button className="action" onClick={() => go('aprender')}><Icon name="aprender" size={28} /><span><b>Aprender</b><small>Aulas e exercícios (em breve)</small></span></button>
       </div>

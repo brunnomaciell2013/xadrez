@@ -11,7 +11,7 @@ import { soundLog } from './sounds.ts';
 
 /** Etapa 4C: o teste joga uma partida inteira rápido. Faz o lance pela mesma função que o toque no tabuleiro usa. */
 const play = {
-  info: () => { const st = getPlayState(), g = st.game; return g ? { fen: g.s.fen, turn: g.s.turn, user: g.user, thinking: st.thinking, plies: g.s.plies.length, status: g.s.status(), legal: g.s.legalMoves().map((m) => Rules.uci(m)), clock: g.clock?.snapshot() ?? null } : null; },
+  info: () => { const st = getPlayState(), g = st.game; return g ? { fen: g.s.fen, turn: g.s.turn, user: g.user, thinking: st.thinking, plies: g.s.plies.length, status: g.s.status(), legal: g.s.legalMoves().map((m) => Rules.uci(m)), clock: g.clock?.snapshot() ?? null, id: g.id, rev: g.rev, paused: !!st.paused, bottom: g.bottom, level: g.level.id } : null; },
   move: (uci: string) => { const g = getPlayState().game; const m = g?.s.legalMoves().find((x) => Rules.uci(x) === uci); if (m) userMove(m); return !!m; },
   sounds: () => [...soundLog]
 };

@@ -205,6 +205,9 @@ test('4C: sons desligados por padrão; ligar toca e fica guardado', async ({ pag
   expect(played).toHaveLength(3);                                             // amostra + seu lance + resposta
   for (const k of played) expect(['move', 'capture']).toContain(k);
   await page.reload();
+  // etapa 4D: ao atualizar, a partida em andamento volta; o som continua ligado nela e numa partida nova
+  await expect(page.getByTestId('sound-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('new-game').click();
   await setup(page, { tc: '5+0' });
   await expect(page.getByTestId('sound-toggle')).toHaveAttribute('aria-pressed', 'true');
 });

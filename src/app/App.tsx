@@ -8,7 +8,7 @@ import { useRoute, type View } from './router.ts';
 import { applyTheme, loadTheme, saveTheme, type ThemeChoice } from './theme.ts';
 import { Icon } from '../modules/ui/index.ts';
 import { Home } from './screens/Home.tsx';
-import { setPlaySaver } from './playStore.ts';
+import { setPlaySaver, restoreActiveGame } from './playStore.ts';
 import { Play } from './screens/Play.tsx';
 import { Analyze } from './screens/Analyze.tsx';
 import { Soon } from './screens/Soon.tsx';
@@ -49,18 +49,30 @@ export function App() {
     let alive = true;
     initStorage()
       .then(async (migration) => {
+        void restoreActiveGame();                          // etapa 4D: retoma a partida que estava em andamento
         if (!alive) return;
         setSt({ status: 'pronto', migration, games: (await storage.listGames()).length, space: await storage.spaceInfo() });
         setTheme(await loadTheme());
       })
-      .catch((e: Error) => alive && setSt({ status: 'erro', detail: e.message }));
+      .catch((e: Error) => { void restoreActiveGame(); if (alive) setSt({ status: 'erro', detail: e.message }); });
     return () => { alive = false; };
   }, []);
 
-  /** salva uma partida e trata falta de espaço e navegador sem armazenamento */
-  async function saveGame(g: GameRecord, quiet = false): Promise<boolean> {
+  /**
+   * Salva uma partida e trata falta de espaço e navegador sem armazenamento.
+   * Etapa 4D: com `active`, grava junto (na mesma transação) a partida em andamento, para retomar ao reabrir.
+   * Devolve 'stale' se outra aba/janela já gravou algo mais novo (nada é gravado por cima).
+   */
+  async function saveGame(g: GameRecord | null, quiet = false, active?: storage.ActiveLike): Promise<boolean | 'stale'> {
     try {
-      const { lowSpace } = await storage.saveGame(g);
+      let lowSpace: boolean;
+      if (active) {
+        const r = await storage.saveActiveGame(active, g);
+        if (!r.ok) return 'stale';
+        lowSpace = r.lowSpace;
+      } else if (g) ({ lowSpace } = await storage.saveGame(g));
+      else return true;
+      if (!g && !lowSpace) return true;                    // só o retrato da partida em andamento: nada muda na contagem
       const space = await storage.spaceInfo();
       const games = (await storage.listGames()).length;   // etapa 3F: contagem sempre atualizada
       setSt((s) => ({ ...s, games, space }));

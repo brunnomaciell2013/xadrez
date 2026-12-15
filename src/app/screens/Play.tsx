@@ -1,6 +1,6 @@
 // Tela JOGAR: mostra a partida guardada em playStore.ts (ela não se perde ao trocar de tela).
 // Etapa 4C: escolha do controle de tempo, relógios na tela, pausa e desfazer só sem relógio, sons.
-// Retomar depois de FECHAR o app: 4D. Níveis calibrados: Fase 5.
+// Etapa 4D: a partida volta sozinha depois de fechar o app ou atualizar a página. Níveis calibrados: Fase 5.
 import { useEffect, useState } from 'react';
 import { Board } from '../../modules/board/index.ts';
 import { LEVELS, REASONS } from '../../modules/game/index.ts';
@@ -98,6 +98,10 @@ export function Play() {
   const clock = st.game?.clock ?? null;
   const now = useNow(clock, st.version);
 
+  if (!st.game && st.restoring) {
+    return <section className="page play-setup"><p className="muted" role="status" data-testid="play-restoring">Procurando a partida em andamento…</p></section>;
+  }
+
   if (!st.game) {
     const custom = tc === 'custom' ? parseCustom(min, inc) : null;
     const control: TimeControl | null = tc === 'none' ? null : custom ? (custom.ok ? custom.control : null) : timeControlById(tc);
@@ -105,6 +109,7 @@ export function Play() {
     return (
       <section className="page play-setup">
         <h1>Jogar contra o computador</h1>
+        {st.resumeNote && <p className="notice" role="alert" data-testid="resume-note">{st.resumeNote}</p>}
         <div className="card setup">
           <h2>Sua cor</h2>
           <div className="seg" role="radiogroup" aria-label="Sua cor">
@@ -167,6 +172,7 @@ export function Play() {
       <aside className="side">
         <div className={'card status-card' + (status ? ' ended' : '')} role="status" aria-live="polite" data-testid="game-status">
           <b>{statusText}</b>
+          {st.resumeNote && <p className="sm resume-note" data-testid="resume-note">{st.resumeNote}</p>}
           {endNote && <p className="sm" data-testid="end-note">{endNote}</p>}
           {clock && !status && s.plies.length < 2 && <p className="sm muted" data-testid="clock-hint">O relógio começa depois do primeiro lance de cada lado.</p>}
           {st.drawNote && <p className="sm" data-testid="draw-note">{st.drawNote}</p>}

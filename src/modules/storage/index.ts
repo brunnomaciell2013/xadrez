@@ -79,6 +79,61 @@ export async function listGames(): Promise<GameRecord[]> { return (await db.getA
 export function getGame(id: string): Promise<GameRecord | undefined> { return db.get<GameRecord>('games', id); }
 export function deleteGame(id: string): Promise<void> { return db.remove('games', id); }
 
+// ---- partida em andamento (etapa 4D) ----
+// Fica na gaveta 'system' (sem mudar a estrutura do banco). O conteúdo é conferido por
+// game/resume.ts ao reabrir; aqui só se guarda e se protege contra gravações fora de ordem.
+const ACTIVE_KEY = 'active-game';
+
+/** O mínimo que o armazenamento precisa saber da partida em andamento para não misturar gravações. */
+export interface ActiveLike { id: string; date: number; rev: number }
+interface ActiveSlot { state?: ActiveLike; cleared?: { id: string; at: number } }
+
+export type ActiveSaveResult = { ok: true; lowSpace: boolean } | { ok: false; stale: true };
+
+/**
+ * Grava a partida em andamento e (se houver lances) a partida salva, na MESMA transação: ou as duas
+ * ficam gravadas, ou nenhuma. Recusa (stale) uma gravação mais velha que a guardada — por exemplo,
+ * outra aba já fez um lance depois, começou uma partida nova ou encerrou esta com "Nova partida".
+ */
+export async function saveActiveGame(active: ActiveLike, record: GameRecord | null): Promise<ActiveSaveResult> {
+  const ok = await db.transaction(['games', 'system'], async (tx) => {
+    const sys = tx.objectStore('system');
+    const slot = await db.req(sys.get(ACTIVE_KEY)) as ActiveSlot | undefined;
+    const cur = slot && typeof slot === 'object' ? slot : undefined;
+    if (cur?.cleared?.id === active.id) return false;
+    const st = cur?.state;
+    if (st && typeof st === 'object') {
+      if (st.id === active.id && typeof st.rev === 'number' && st.rev >= active.rev) return false;
+      if (st.id !== active.id && typeof st.date === 'number' && st.date > active.date) return false;
+    }
+    if (record) tx.objectStore('games').put({ ...record, updatedAt: Date.now() });
+    sys.put({ state: active } satisfies ActiveSlot, ACTIVE_KEY);
+    return true;
+  });
+  if (!ok) return { ok: false, stale: true };
+  const sp = await spaceInfo();
+  return { ok: true, lowSpace: !!sp?.nearlyFull };
+}
+
+/** A gaveta da partida em andamento: o retrato guardado (sem conferir) e, se foi encerrada, qual partida foi. */
+export async function getActiveSlot(): Promise<{ state: unknown | null; clearedId: string | null }> {
+  const slot = await db.get<unknown>('system', ACTIVE_KEY);
+  if (slot === undefined || slot === null) return { state: null, clearedId: null };
+  if (typeof slot !== 'object') return { state: slot, clearedId: null };          // dado estranho: a conferência recusa
+  const o = slot as ActiveSlot;
+  if ('state' in o) return { state: o.state ?? null, clearedId: null };
+  if (o.cleared && typeof o.cleared.id === 'string') return { state: null, clearedId: o.cleared.id };
+  return { state: slot, clearedId: null };
+}
+
+/** A partida em andamento guardada, do jeito que está (a conferência é feita por game/resume.ts). */
+export async function getActiveGame(): Promise<unknown | null> { return (await getActiveSlot()).state; }
+
+/** "Nova partida" ou partida danificada: apaga a partida em andamento e marca que ESTA não pode voltar. */
+export function clearActiveGame(id: string): Promise<void> {
+  return db.put('system', { cleared: { id, at: Date.now() } } satisfies ActiveSlot, ACTIVE_KEY);
+}
+
 // ---- progresso, configurações, relatos ----
 const EMPTY_PROGRESS: ProgressRecord = { id: 'progress', training: {} };
 export async function getProgress(): Promise<ProgressRecord> { return (await db.get<ProgressRecord>('progress', 'progress')) ?? { ...EMPTY_PROGRESS }; }
