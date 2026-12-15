@@ -20,7 +20,7 @@ test('fechar e reabrir sem internet: app, Stockfish e partidas salvas funcionam'
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(async () => page.evaluate(async () => {
     let wasm = false;
-    for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) if (r.url.endsWith('.wasm')) wasm = true;
+    for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) if (new URL(r.url).pathname.endsWith('.wasm')) wasm = true;   // o Workbox acrescenta ?__WB_REVISION__=…
     return wasm;
   }), { timeout: 60_000, message: 'o motor (.wasm) precisa estar guardado no aparelho' }).toBe(true);
   await page.evaluate(async () => {
