@@ -99,13 +99,21 @@ export class EngineService {
     let go = `go movetime ${movetime}`;
     if (opt.depth) go += ` depth ${opt.depth}`;
     if (opt.searchmoves?.length) go += ` searchmoves ${opt.searchmoves.join(' ')}`;
-    const best = new Map<number, InfoLine>();
+    // linhas guardadas POR PROFUNDIDADE: se o tempo acabar no meio de uma rodada, não misturamos
+    // linhas de rodadas diferentes (isso podia repetir o mesmo lance em duas linhas)
+    const byDepth = new Map<number, Map<number, InfoLine>>();
     const t0 = performance.now();
     let bm: string | null = null;
     try {
       await this.until((l) => {
         const info = parseInfo(l);
-        if (info) { best.set(info.multipv, info); opt.onInfo?.(info); return false; }
+        if (info) {
+          let m = byDepth.get(info.depth);
+          if (!m) { m = new Map(); byDepth.set(info.depth, m); }
+          m.set(info.multipv, info);
+          opt.onInfo?.(info);
+          return false;
+        }
         const b = parseBestmove(l);
         if (b) { bm = b.bestmove; return true; }
         return false;
@@ -114,8 +122,7 @@ export class EngineService {
       this.crashed = true;   // não respondeu ou quebrou: o próximo pedido reinicia o motor
       throw e;
     }
-    const lines = [...best.values()].sort((a, b) => a.multipv - b.multipv)
-      .map((i) => ({ move: i.pv[0], score: i.score, pv: i.pv, depth: i.depth }));
+    const lines = pickLines(byDepth, mpv).map((i) => ({ move: i.pv[0], score: i.score, pv: i.pv, depth: i.depth }));
     return { bestmove: bm ?? lines[0]?.move ?? null, lines, depth: lines[0]?.depth ?? 0, ms: Math.round(performance.now() - t0) };
   }
 
@@ -137,6 +144,28 @@ export class EngineService {
       try { kick(); } catch (e) { finish(new Error('falha ao falar com o motor: ' + (e as Error).message)); }
     });
   }
+}
+
+/**
+ * Escolhe as linhas finais: a rodada (profundidade) mais funda que tem TODAS as linhas pedidas.
+ * Se nenhuma estiver completa, usa a mais funda e completa com linhas de rodadas anteriores,
+ * sem repetir lance.
+ */
+export function pickLines(byDepth: Map<number, Map<number, InfoLine>>, multipv: number): InfoLine[] {
+  const depths = [...byDepth.keys()].sort((a, b) => b - a);
+  const sorted = (m: Map<number, InfoLine>) => [...m.values()].filter((i) => i.pv.length).sort((a, b) => a.multipv - b.multipv);
+  for (const d of depths) {
+    const ls = sorted(byDepth.get(d)!);
+    if (ls.length >= multipv && new Set(ls.map((l) => l.pv[0])).size === ls.length) return ls.slice(0, multipv);
+  }
+  const out: InfoLine[] = [];
+  for (const d of depths) {
+    for (const l of sorted(byDepth.get(d)!)) {
+      if (out.length >= multipv) break;
+      if (!out.some((o) => o.pv[0] === l.pv[0])) out.push(l);
+    }
+  }
+  return out;
 }
 
 /** Motor oficial do app: Stockfish 18 lite (WebAssembly), servido junto com o site. */

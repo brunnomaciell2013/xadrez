@@ -115,3 +115,15 @@ test('nota sempre do ponto de vista das brancas', () => {
   assert.deepEqual(toWhite({ cp: 0 }, 'b'), { cp: 0 });
   assert.deepEqual(toWhite({ mate: 2 }, 'b'), { mate: -2 });
 });
+
+test('MultiPV: tempo acabando no meio da rodada não mistura linhas nem repete lance', async () => {
+  const { pickLines } = await import('../../src/modules/engine/service.ts');
+  const L = (depth: number, multipv: number, mv: string) => ({ depth, multipv, score: { cp: 0 }, pv: [mv] });
+  const byDepth = new Map([
+    [17, new Map([[1, L(17, 1, 'c7c5')], [2, L(17, 2, 'e7e5')], [3, L(17, 3, 'e7e6')]])],
+    [18, new Map([[1, L(18, 1, 'e7e5')]])]           // rodada 18 interrompida: só a 1ª linha chegou
+  ]);
+  const r = pickLines(byDepth, 3);
+  assert.deepEqual(r.map((l) => l.pv[0]), ['c7c5', 'e7e5', 'e7e6'], 'usa a rodada 17, que está completa');
+  assert.deepEqual(pickLines(new Map([[5, new Map([[1, L(5, 1, 'a')]])], [4, new Map([[1, L(4, 1, 'a')], [2, L(4, 2, 'b')]])]]), 3).map((l) => l.pv[0]), ['a', 'b']);
+});

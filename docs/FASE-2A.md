@@ -17,6 +17,7 @@ Data: 15/12/2026. Base: Fase 2 (`xadrez2-fase2.zip`). Esta etapa **não publica 
 | 6 | Migração da v6 podia duplicar (duas chamadas ao mesmo tempo) e gravar pela metade | Uma transação só, com a marca "já migrado" conferida dentro dela; chamadas simultâneas compartilham o mesmo trabalho | `storage/index.ts` |
 | 7 | Motor: duas telas iniciando ao mesmo tempo criavam dois Stockfish | `start()` compartilha uma única inicialização | `engine/service.ts` |
 | 8 | Motor: se o Stockfish quebrasse, o app ficava sem motor até recarregar | Vigia permanente de erro; o pedido atual falha com mensagem clara e o próximo reinicia o motor sozinho | `engine/service.ts` |
+| 10 | Análise com várias linhas (MultiPV): se o tempo acabasse no meio de uma rodada, o app misturava linhas de profundidades diferentes e podia mostrar o mesmo lance duas vezes. Encontrado pelo GitHub Actions no 1º envio (falha intermitente, reproduzida aqui em 1 de 5 execuções) | O app usa a rodada mais funda que está completa (`pickLines`); teste novo | `engine/service.ts` |
 | 9 | Stockfish real não rodava no Node (testes): o arquivo era lido como módulo ES (`require is not defined`) | `public/engine/package.json` com `"type": "commonjs"` (o navegador ignora este arquivo) | `public/engine/package.json` |
 
 ## Pontos de atenção também tratados
@@ -31,13 +32,13 @@ Data: 15/12/2026. Base: Fase 2 (`xadrez2-fase2.zip`). Esta etapa **não publica 
 
 - Os arquivos do motor (`stockfish-18-lite-single.js`, `.wasm`, `COPYING.txt`) **não foram alterados**. Foi só acrescentado `public/engine/package.json` (explicado acima).
 - Os limites por aparelho (`engine/limits.ts`) e a leitura UCI (`engine/uci.ts`) **não mudaram**.
-- Os testes da Fase 2 (`rules`, `storage`, `engine`, `fundacoes.spec.ts`) **continuam todos lá, sem alteração**. Testes novos: `tests/unit/engine-real.test.ts`, `tests/unit/fixes-2a.test.ts`, `tests/e2e/armazenamento.spec.ts`.
+- Os testes da Fase 2 (`rules`, `storage`, `engine`, `fundacoes.spec.ts`) **continuam todos lá, sem alteração**. Testes novos: `tests/unit/engine-real.test.ts`, `tests/unit/fixes-2a.test.ts` (10 testes), `tests/e2e/armazenamento.spec.ts`.
 
 ## Resultados dos testes (executados de verdade em 15/12/2026)
 
 | Teste | Tipo | Resultado |
 | --- | --- | --- |
-| Testes de unidade (`npm test`) | real, Node 22 | **45 de 45** |
+| Testes de unidade (`npm test`) | real, Node 22 | **46 de 46** (também com 1 núcleo de processador) |
 | — dos quais com o Stockfish 18 real | real (motor rodando) | 7 de 7 |
 | Prova da correção nº 9: sem `package.json` do motor | real | 0 de 7 (o defeito aparece), com ele 7 de 7 |
 | Checagem de tipos dos módulos, testes e serviços | real (tsc) | sem erros |
