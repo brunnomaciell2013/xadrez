@@ -1,5 +1,4 @@
-// Módulo de ANÁLISE
-// Responsabilidade: Analisa partidas inteiras com o Stockfish, classifica cada lance, calcula precisão e rating, monta o gráfico de avaliação.
-// Vem de (versão 6): coach.js (classificação, táticas, rating) e a análise em duas passagens de app.js.
-// Construção: Fase 6. Por enquanto este arquivo só reserva o lugar do módulo na estrutura.
-export const MODULE = 'analysis';
+// Módulo de ANÁLISE: análise ao vivo (3 melhores linhas), avaliação para barra e gráfico.
+// Classificação dos lances, precisão e explicações didáticas: Fase 6.
+export * from './evaluation.ts';
+export * from './live.ts';

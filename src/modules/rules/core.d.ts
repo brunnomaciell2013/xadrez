@@ -19,7 +19,7 @@ export interface GameStatus {
 
 export interface ParsedPgn {
   headers: Record<string, string>;
-  moves: string[];
+  moves: { san: string; uci: string }[];
   result?: string;
   startFen?: string;
 }
