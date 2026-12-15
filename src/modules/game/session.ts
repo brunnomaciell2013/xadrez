@@ -1,12 +1,14 @@
 // Uma partida em andamento: posição, histórico, desfazer e fim de jogo. Sem tela, testável no Node.
 import { newGame, Rules, START_FEN, type Game, type Move, type GameStatus } from '../rules/index.ts';
 import type { GameRecord } from '../storage/types.ts';
+import { timeoutResult } from '../clock/timeout.ts';
 
 export interface Ply { uci: string; san: string; fen: string; from: number; to: number }
 
 export const REASONS: Record<string, string> = {
   checkmate: 'xeque-mate', stalemate: 'afogamento', insufficient: 'material insuficiente',
-  fifty: 'regra dos 50 lances', threefold: 'tripla repetição', resign: 'abandono', agreement: 'acordo'
+  fifty: 'regra dos 50 lances', threefold: 'tripla repetição', resign: 'abandono', agreement: 'acordo',
+  timeout: 'tempo esgotado', 'timeout-insufficient': 'tempo esgotado, mas o adversário não tinha material para dar mate'
 };
 
 export class GameSession {
@@ -15,6 +17,8 @@ export class GameSession {
   private g: Game;
   resigned: 'w' | 'b' | null = null;
   drawAgreed = false;
+  /** lado que ficou sem tempo (relógio, Fase 4B) */
+  flagged: 'w' | 'b' | null = null;
 
   constructor(startFen: string = START_FEN, uciMoves: string[] = []) {
     this.startFen = startFen;
@@ -49,15 +53,19 @@ export class GameSession {
     for (let i = 0; i < n && this.plies.length; i++) { this.g.undo(); this.plies.pop(); }
     this.resigned = null;
     this.drawAgreed = false;
+    this.flagged = null;
   }
 
   resign(side: 'w' | 'b'): void { this.resigned = side; }
   /** Empate por acordo (as regras oficiais permitem a qualquer momento da partida). */
   agreeDraw(): void { this.drawAgreed = true; }
+  /** O relógio de `side` zerou: derrota, ou empate se o adversário não puder dar mate (FIDE 6.9). */
+  timeout(side: 'w' | 'b'): void { if (!this.status()) this.flagged = side; }
 
   status(): GameStatus | null {
     if (this.resigned) return { result: this.resigned === 'w' ? '0-1' : '1-0', reason: 'resign' };
     if (this.drawAgreed) return { result: '1/2-1/2', reason: 'agreement' };
+    if (this.flagged) return timeoutResult(this.g.fen(), this.flagged);
     return this.g.status();
   }
 
