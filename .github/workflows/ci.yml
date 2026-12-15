@@ -1,0 +1,40 @@
+# Testes automáticos: rodam no GitHub a cada envio de código para a branch xadrez-2.
+# Nesta fase NÃO publicam nada: o site atual (branch main) continua intocado.
+name: Testes do Xadrez 2.0
+
+on:
+  push:
+    branches: [xadrez-2]
+  pull_request:
+    branches: [main, xadrez-2]
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Checar tipos (TypeScript)
+        run: npm run typecheck
+      - name: Testes de unidade (regras, armazenamento, motor)
+        run: npm test
+      - name: Montar o app (Vite)
+        run: npm run build
+      - name: Instalar o navegador de teste
+        run: npx playwright install --with-deps chromium
+      - name: Testes no navegador (computador e celular)
+        run: npm run test:e2e
+      - name: Guardar o app montado (para conferência)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-montado
+          path: dist
+          retention-days: 7

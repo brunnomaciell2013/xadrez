@@ -1,0 +1,32 @@
+/* Estilos base (provisórios na Fase 2; o visual definitivo vem na Fase 3). */
+:root {
+  --bg: #0b1322; --surface: #121c2e; --surface2: #18243a; --line: #24324c;
+  --ink: #e8edf5; --muted: #93a1b8; --accent: #5fb39b; --bad: #e36a5a; --good: #5fb39b;
+  --radius: 12px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+.shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+.menu { background: var(--surface); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 4px; }
+.brand { font-weight: 700; padding: 6px 10px 14px; }
+.tag { display: block; font-weight: 400; font-size: .75rem; color: var(--muted); }
+.item { text-align: left; background: none; border: 0; color: var(--ink); padding: 10px; border-radius: 9px; font: inherit; cursor: pointer; min-height: 44px; }
+.item.on { background: var(--accent); color: #06231b; font-weight: 600; }
+.content { padding: 24px; min-width: 0; }
+.muted { color: var(--muted); }
+.sm { font-size: .88rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.card h2 { font-size: 1rem; margin: 0 0 8px; }
+.status.pronto { color: var(--good); } .status.erro { color: var(--bad); }
+.btn { background: var(--surface2); color: var(--ink); border: 1px solid var(--line); border-radius: 9px; padding: 10px 14px; font: inherit; cursor: pointer; min-height: 44px; }
+.notice { background: var(--surface2); border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 8px; }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .menu { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; }
+  .brand { display: none; }
+  .item { white-space: nowrap; }
+  .content { padding: 16px; }
+}

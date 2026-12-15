@@ -1,0 +1,52 @@
+// Formatos dos dados guardados no aparelho.
+
+/** Uma partida salva (mesmo formato da versão 6, para a migração não perder nada). */
+export interface GameRecord {
+  kind: 'game';
+  id: string;
+  date: number;              // milissegundos desde 1970
+  startFen: string;
+  moves: { uci: string; san: string; t?: number; hint?: number }[];
+  userColor: 'w' | 'b';
+  level?: string;
+  result?: string;
+  reason?: string;
+  headers?: Record<string, string>;   // novo: nomes e evento de um PGN importado
+  summary?: Record<string, unknown>;  // resumo da análise (precisão, rating…)
+  [extra: string]: unknown;           // campos antigos são preservados como vieram
+}
+
+/** Progresso da Academia e do treino (o "meta-treino" da versão 6). */
+export interface ProgressRecord {
+  id: 'progress';
+  training: Record<string, unknown>;
+  [extra: string]: unknown;
+}
+
+export interface ReportRecord {
+  id: string;
+  date: number;
+  [extra: string]: unknown;
+}
+
+export type Settings = Record<string, unknown>;
+
+/** Arquivo de backup que o usuário baixa e pode importar em outro aparelho. */
+export interface BackupFile {
+  format: 'xadrez-backup';
+  version: 1;
+  exportedAt: string;
+  app: string;
+  games: GameRecord[];
+  progress: ProgressRecord | null;
+  settings: Settings | null;
+  reports: ReportRecord[];
+}
+
+/** Erro lançado quando o aparelho não tem mais espaço: o app mostra um aviso em vez de perder a partida calado. */
+export class StorageFullError extends Error {
+  constructor(message = 'Sem espaço no aparelho para salvar.') {
+    super(message);
+    this.name = 'StorageFullError';
+  }
+}
