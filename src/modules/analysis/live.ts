@@ -1,10 +1,11 @@
 // Análise AO VIVO de uma posição com o Stockfish 18: as melhores linhas (MultiPV), atualizadas a cada
 // profundidade. Só uma análise por vez: pedir outra posição cancela a anterior.
-import { pickLines, type EngineService } from '../engine/service.ts';
+import { pickLines, SearchCancelledError, type EngineService } from '../engine/service.ts';
 import type { InfoLine, Score } from '../engine/uci.ts';
 import { toWhite, sideToMove } from '../engine/score.ts';
 import { sanLine } from '../game/session.ts';
 import { graphValue } from './evaluation.ts';
+import { newGame } from '../rules/index.ts';
 
 export interface LiveLine { rank: number; move: string; san: string; pvSan: string[]; pv: string[]; score: Score; depth: number }
 export interface LiveState { fen: string; lines: LiveLine[]; depth: number; done: boolean; error?: string }
@@ -28,6 +29,7 @@ export class LiveAnalysis {
     let lastDepth = 0;
     this.engine.search({ startFen: fen, moves: [] }, {
       multipv, movetimeMs: opt.movetimeMs ?? 1500, depth: opt.depth,
+      isCancelled: () => my !== this.token,
       onInfo: (info) => {
         if (my !== this.token) return;
         let m = byDepth.get(info.depth);
@@ -43,7 +45,7 @@ export class LiveAnalysis {
       if (my !== this.token) return;
       const lines = build(pickLines(byDepth, multipv));
       onUpdate({ fen, lines, depth: r.depth, done: true });
-    }, (e: Error) => { if (my === this.token) onUpdate({ fen, lines: [], depth: 0, done: true, error: e.message }); });
+    }, (e: Error) => { if (my === this.token && !(e instanceof SearchCancelledError)) onUpdate({ fen, lines: [], depth: 0, done: true, error: e.message }); });
   }
 
   /** Para a análise (ao sair da tela). */
@@ -59,12 +61,28 @@ export async function evaluateGame(engine: EngineService, fens: string[], onProg
   for (let i = 0; i < fens.length; i++) {
     if (opt.cancelled?.()) break;
     const fen = fens[i];
-    const r = await engine.search({ startFen: fen, moves: [] }, { movetimeMs: opt.movetimeMs ?? 150, multipv: 1 });
-    const s = r.lines[0]?.score ?? (r.bestmove === null ? { mate: 0 } : { cp: 0 });
-    // posição de mate (sem lances): quem está para jogar levou mate
-    const white = r.bestmove === null && r.lines.length === 0 ? (sideToMove(fen) === 'w' ? { mate: -1 } : { mate: 1 }) : toWhite(s, sideToMove(fen));
-    values[i] = graphValue(white);
+    // fim de jogo: as REGRAS dizem se é mate ou empate (afogamento, material insuficiente…).
+    // Antes, "sem lance" era sempre tratado como mate, e o afogamento aparecia como vitória.
+    const end = finalScore(fen);
+    if (end) { values[i] = graphValue(end); onProgress([...values]); continue; }
+    let r;
+    try { r = await engine.search({ startFen: fen, moves: [] }, { movetimeMs: opt.movetimeMs ?? 150, multipv: 1, isCancelled: opt.cancelled }); }
+    catch (e) { if (e instanceof SearchCancelledError) break; throw e; }
+    const s = r.lines[0]?.score ?? { cp: 0 };
+    values[i] = graphValue(toWhite(s, sideToMove(fen)));
     onProgress([...values]);
   }
   return values;
+}
+
+/**
+ * Nota de uma posição em que o jogo já acabou, do ponto de vista das brancas; `null` se o jogo continua.
+ * Mate = ±mate; afogamento e outros empates pelas regras = 0.
+ */
+export function finalScore(fen: string): Score | null {
+  let st;
+  try { st = newGame(fen).status(); } catch { return null; }
+  if (!st) return null;
+  if (st.reason === 'checkmate') return st.result === '1-0' ? { mate: 1 } : { mate: -1 };
+  return { cp: 0 };
 }

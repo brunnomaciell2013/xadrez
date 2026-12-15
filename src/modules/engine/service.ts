@@ -11,17 +11,26 @@ export interface SearchOptions {
   searchmoves?: string[];
   skill?: number;              // 0–20 (20 = força máxima)
   onInfo?: (l: InfoLine) => void;
+  /** Etapa 3F: se devolver true quando chegar a vez deste pedido na fila, ele é descartado sem ir ao motor. */
+  isCancelled?: () => boolean;
 }
 export interface SearchLine { move: string; score: Score; pv: string[]; depth: number }
 export interface SearchResult { bestmove: string | null; lines: SearchLine[]; depth: number; ms: number }
 
 type WorkerLike = Pick<Worker, 'postMessage' | 'terminate'> & { onmessage: ((e: MessageEvent) => void) | null; onerror: ((e: ErrorEvent) => void) | null };
 
+/** Pedido de busca descartado porque outro mais novo o substituiu. Não é um erro do motor. */
+export class SearchCancelledError extends Error {
+  constructor() { super('busca substituída por outra mais nova'); this.name = 'SearchCancelledError'; }
+}
+
 export class EngineService {
   readonly limits: Limits;
   name = '';
   /** Quantas vezes o motor precisou ser reiniciado depois de travar (útil para diagnóstico). */
   restarts = 0;
+  /** Quantos pedidos foram descartados da fila por terem sido superados (diagnóstico). */
+  skipped = 0;
   private w: WorkerLike | null = null;
   private crashed = false;
   private starting: Promise<string> | null = null;
@@ -88,6 +97,8 @@ export class EngineService {
   }
 
   private async runSearch(pos: Position, opt: SearchOptions): Promise<SearchResult> {
+    // pedido superado enquanto esperava na fila: não ocupa o motor (antes rodava a busca inteira)
+    if (opt.isCancelled?.()) { this.skipped++; throw new SearchCancelledError(); }
     if (!this.w) throw new Error('motor não iniciado');
     if (this.crashed) this.restarts++;          // travou antes: reinicia sozinho
     await this.start();

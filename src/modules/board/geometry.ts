@@ -89,3 +89,15 @@ export function boardFromFen(fen: string): (string | null)[] {
   }
   return b.length === 64 ? b : Array(64).fill(null);
 }
+
+/**
+ * Roque pedido clicando no rei e depois na própria torre: devolve o lance de roque daquele lado,
+ * se ele for legal agora; senão `null`.
+ */
+export function castleByRook(moves: Move[], board: (string | null | undefined)[], kingSq: number, rookSq: number): Move | null {
+  const k = board[kingSq], r = board[rookSq];
+  if (!k || !r || k.toLowerCase() !== 'k' || r.toLowerCase() !== 'r') return null;
+  if (isWhitePiece(k) !== isWhitePiece(r) || Math.floor(kingSq / 8) !== Math.floor(rookSq / 8)) return null;
+  const side = rookSq > kingSq ? 'k' : 'q';
+  return moves.find((m) => m.from === kingSq && (m as Move & { flags?: string }).flags === side) ?? null;
+}

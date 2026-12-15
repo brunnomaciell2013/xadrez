@@ -8,8 +8,25 @@ import { go } from '../router.ts';
 import type { StorageState } from '../App.tsx';
 import type { GameRecord } from '../../modules/storage/index.ts';
 import type { ThemeChoice } from '../theme.ts';
+import { isTestMode } from '../testHooks.ts';
 
 interface EngineState { status: 'carregando' | 'pronto' | 'erro'; name?: string; detail?: string }
+
+// Etapa 3F: o diagnóstico do motor roda UMA vez por sessão (antes, a cada visita ao Início,
+// ocupando o motor por 0,8 s).
+let diagnosis: Promise<EngineState> | null = null;
+function diagnose(): Promise<EngineState> {
+  if (!diagnosis) {
+    const engine = getEngine();
+    diagnosis = engine.start()
+      .then(async (name) => {
+        const r = await engine.search({ startFen: START_FEN, moves: [] }, { movetimeMs: 800, multipv: 1 });
+        return { status: 'pronto' as const, name, detail: `melhor lance ${r.bestmove} · ${formatScore(r.lines[0]?.score ?? {})} · profundidade ${r.depth} em ${r.ms} ms` };
+      })
+      .catch((e: Error) => { diagnosis = null; return { status: 'erro' as const, detail: e.message }; });
+  }
+  return diagnosis;
+}
 const RESULT: Record<string, string> = { '1-0': 'vitória das brancas', '0-1': 'vitória das pretas', '1/2-1/2': 'empate', '*': 'em andamento' };
 
 export function Home({ st, onSaveTest, onTheme, theme }: { st: StorageState; onSaveTest: () => void; onTheme: () => void; theme: ThemeChoice }) {
@@ -18,13 +35,7 @@ export function Home({ st, onSaveTest, onTheme, theme }: { st: StorageState; onS
 
   useEffect(() => {
     let alive = true;
-    const engine = getEngine();
-    engine.start()
-      .then(async (name) => {
-        const r = await engine.search({ startFen: START_FEN, moves: [] }, { movetimeMs: 800, multipv: 1 });
-        if (alive) setEng({ status: 'pronto', name, detail: `melhor lance ${r.bestmove} · ${formatScore(r.lines[0]?.score ?? {})} · profundidade ${r.depth} em ${r.ms} ms` });
-      })
-      .catch((e: Error) => alive && setEng({ status: 'erro', detail: e.message }));
+    void diagnose().then((r) => { if (alive) setEng(r); });
     return () => { alive = false; };
   }, []);
 
@@ -65,7 +76,7 @@ export function Home({ st, onSaveTest, onTheme, theme }: { st: StorageState; onS
           {st.migration && <p className="sm" data-testid="migration">{st.migration.done ? `Dados da versão 6 copiados: ${st.migration.games} partidas${st.migration.progress ? ', progresso da Academia' : ''}${st.migration.settings ? ', configurações' : ''}.` : 'Migração da versão 6 já feita anteriormente.'}{st.migration.warnings.length ? ` Avisos: ${st.migration.warnings.join('; ')}` : ''}</p>}
           {st.space && <p className="sm">Espaço: {st.space.usedMB.toFixed(1)} MB usados de {Math.round(st.space.quotaMB)} MB{st.space.persisted ? ' · protegido contra limpeza automática' : ''}</p>}
           {st.detail && <p className="sm">{st.detail}</p>}
-          <button className="btn" onClick={onSaveTest} disabled={st.status !== 'pronto'}>Salvar partida de teste</button>
+          {isTestMode() && <button className="btn" onClick={onSaveTest} disabled={st.status !== 'pronto'}>Salvar partida de teste</button>}
         </article>
         <article className="card mobile-only">
           <h2>Tema</h2>

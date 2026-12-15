@@ -2,7 +2,7 @@
 // promoção, setas, coordenadas e animação. Não conhece as regras: recebe a lista de lances legais.
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import type { Move } from '../rules/index.ts';
-import { assignIds, boardFromFen, displayPos, findMove, isWhitePiece, sqName, squareFromPoint, targetsFrom, FILES, type PlacedPiece, type Side } from './geometry.ts';
+import { assignIds, boardFromFen, castleByRook, displayPos, findMove, isWhitePiece, sqName, squareFromPoint, targetsFrom, FILES, type PlacedPiece, type Side } from './geometry.ts';
 import { PieceSvg, pieceName } from './pieces.tsx';
 
 export interface Arrow { from: number; to: number; kind?: 'best' | 'alt' | 'hint'; label?: string }
@@ -29,7 +29,7 @@ export function Board({ fen, bottom, moves = [], movable = 'none', lastMove, che
   const prevPieces = useRef<PlacedPiece[]>([]);
   const pieces = useMemo(() => { const p = assignIds(prevPieces.current, board, seed); prevPieces.current = p; return p; }, [board]);
   const [selected, setSelected] = useState<number | null>(null);
-  const [drag, setDrag] = useState<{ sq: number; x: number; y: number; started: boolean; px: number; py: number } | null>(null);
+  const [drag, setDrag] = useState<{ sq: number; x: number; y: number; started: boolean; px: number; py: number; wasSelected: boolean } | null>(null);
   const [promo, setPromo] = useState<{ from: number; to: number } | null>(null);
   const turn: Side = (fen.split(' ')[1] as Side) ?? 'w';
 
@@ -64,9 +64,11 @@ export function Board({ fen, bottom, moves = [], movable = 'none', lastMove, che
     const sq = squareFromPoint(x, y, size, bottom);
     if (sq < 0) return;
     if (selected !== null && selected !== sq && targets.has(sq)) { tryMove(selected, sq); return; }
+    // etapa 3F: rei selecionado + clique na própria torre = roque (como em outros apps)
+    if (selected !== null) { const c = castleByRook(moves, board, selected, sq); if (c) { setSelected(null); onMove?.(c); return; } }
     if (canMove(sq)) {
       setSelected(sq);
-      setDrag({ sq, x, y, px: x, py: y, started: false });
+      setDrag({ sq, x, y, px: x, py: y, started: false, wasSelected: selected === sq });
       try { ref.current!.setPointerCapture(e.pointerId); } catch { /* navegador antigo */ }
       e.preventDefault();
     } else setSelected(null);
@@ -84,6 +86,7 @@ export function Board({ fen, bottom, moves = [], movable = 'none', lastMove, che
     const from = drag.sq;
     setDrag(null);
     if (drag.started && to >= 0 && to !== from) { if (!tryMove(from, to)) setSelected(from); }
+    else if (!drag.started && drag.wasSelected) setSelected(null);   // etapa 3F: segundo clique desmarca
   }
 
   const sqStyle = (sq: number) => { const { col, row } = displayPos(sq, bottom); return { left: `${col * 12.5}%`, top: `${row * 12.5}%` }; };

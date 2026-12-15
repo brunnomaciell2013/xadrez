@@ -8,6 +8,7 @@ import { useRoute, type View } from './router.ts';
 import { applyTheme, loadTheme, saveTheme, type ThemeChoice } from './theme.ts';
 import { Icon } from '../modules/ui/index.ts';
 import { Home } from './screens/Home.tsx';
+import { setPlaySaver } from './playStore.ts';
 import { Play } from './screens/Play.tsx';
 import { Analyze } from './screens/Analyze.tsx';
 import { Soon } from './screens/Soon.tsx';
@@ -38,6 +39,11 @@ export function App() {
   useEffect(() => onDbBlocked(setDbBlocked), []);
   useEffect(() => { void registerPwa((apply) => setUpdate(() => apply)); }, []);
   useEffect(() => { applyTheme(theme); }, [theme]);
+  // ao trocar de tela, começa do topo (etapa 3F: no celular a tela continuava rolada)
+  useEffect(() => { window.scrollTo(0, 0); }, [route.view, route.key]);
+  // avisos somem sozinhos depois de 5 s (etapa 3F)
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 5000); return () => clearTimeout(t); }, [notice]);
+  useEffect(() => { setPlaySaver(saveGame); });
 
   useEffect(() => {
     let alive = true;
@@ -56,7 +62,8 @@ export function App() {
     try {
       const { lowSpace } = await storage.saveGame(g);
       const space = await storage.spaceInfo();
-      setSt((s) => ({ ...s, games: s.games, space }));
+      const games = (await storage.listGames()).length;   // etapa 3F: contagem sempre atualizada
+      setSt((s) => ({ ...s, games, space }));
       if (lowSpace) setNotice('Partida salva. Atenção: o espaço do aparelho está quase acabando; faça um backup.');
       else if (!quiet) setNotice('Partida salva.');
       return true;
@@ -70,7 +77,7 @@ export function App() {
 
   async function saveTestGame() {
     const g: GameRecord = { kind: 'game', id: 'teste-' + Date.now(), date: Date.now(), startFen: START_FEN, moves: [{ uci: 'e2e4', san: 'e4' }], userColor: 'w', result: '*' };
-    if (await saveGame(g)) setSt((s) => ({ ...s, games: (s.games ?? 0) + 1 }));
+    await saveGame(g);
   }
 
   function cycleTheme() {
@@ -97,8 +104,8 @@ export function App() {
         {st.space?.nearlyFull && <p className="notice" role="alert" data-testid="low-space">Espaço quase acabando neste aparelho ({st.space.freeMB.toFixed(0)} MB livres). Faça um backup e apague partidas antigas.</p>}
         {update && <p className="notice" role="alert">Há uma versão nova do app. <button className="btn" onClick={update}>Atualizar agora</button></p>}
         {route.view === 'inicio' && <Home st={st} onSaveTest={saveTestGame} onTheme={cycleTheme} theme={theme} />}
-        {route.view === 'jogar' && <Play onSave={saveGame} />}
-        {route.view === 'analisar' && <Analyze gameId={route.params.get('jogo')} fen={route.params.get('fen')} />}
+        {route.view === 'jogar' && <Play />}
+        {route.view === 'analisar' && <Analyze key={route.key} gameId={route.params.get('jogo')} fen={route.params.get('fen')} />}
         {page.fase && <Soon label={page.label} fase={page.fase} />}
         {notice && <p className="notice toast" role="status" onClick={() => setNotice(null)}>{notice}</p>}
       </main>

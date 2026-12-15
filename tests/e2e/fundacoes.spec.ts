@@ -20,7 +20,8 @@ test('dados da versão 6 são migrados uma vez, sem apagar os originais', async 
 });
 
 test('falta de espaço gera aviso em vez de perder a partida calada', async ({ page }) => {
-  await page.goto('./');
+  // o botão de diagnóstico só aparece no modo de teste (etapa 3F)
+  await page.goto('./?teste=1');
   await expect(page.getByTestId('storage-card').locator('.status')).toHaveText(/Pronto/, { timeout: 30_000 });
   await page.evaluate(() => { IDBObjectStore.prototype.put = function () { throw new DOMException('cheio', 'QuotaExceededError'); }; });
   await page.getByRole('button', { name: 'Salvar partida de teste' }).click();

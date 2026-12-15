@@ -2,3 +2,4 @@
 // Relógio, PGN completo e retomar depois de fechar: Fase 4.
 export * from './session.ts';
 export * from './levels.ts';
+export * from './fen.ts';

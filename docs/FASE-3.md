@@ -18,7 +18,7 @@ Componentes que a Fase 6 vai usar já estão prontos: lista de lances com espaç
 
 - Cores da v6 (azul-escuro e verde) e tabuleiro oliva e creme próprio; nada copiado do Chess.com.
 - Níveis provisórios pelo Skill Level do Stockfish (0, 5, 10, 15 e 20) com profundidade e tempo limitados; marcados como "provisório" na tela. Calibração na Fase 5.
-- Voltar para "Jogar" no meio de uma partida mantém a partida aberta (para não perder o jogo).
+- ~~Voltar para "Jogar" no meio de uma partida mantém a partida aberta.~~ **Correção (auditoria de 15/12):** esta afirmação estava errada: trocar de tela fazia a partida sumir da tela Jogar. Corrigido na etapa 3F (ver `docs/FASE-3F.md`).
 - No Analisar, a análise ao vivo só mostra rodadas completas do Stockfish, para as 3 linhas nunca se misturarem.
 
 ## Resultados dos testes (executados de verdade em 15/12/2026)
