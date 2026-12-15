@@ -3,3 +3,4 @@
 export * from './session.ts';
 export * from './levels.ts';
 export * from './fen.ts';
+export * from './draw.ts';

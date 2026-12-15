@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Board } from '../../modules/board/index.ts';
 import { LEVELS, REASONS } from '../../modules/game/index.ts';
 import { MoveList, Icon } from '../../modules/ui/index.ts';
-import { getPlayState, subscribePlay, startGame, userMove, undo, resign, flip, closeGame, retry, persist } from '../playStore.ts';
+import { getPlayState, subscribePlay, startGame, userMove, undo, resign, flip, closeGame, retry, persist, offerDraw } from '../playStore.ts';
 import { go } from '../router.ts';
 
 type ColorChoice = 'w' | 'b' | 'sorteio';
@@ -60,12 +60,14 @@ export function Play() {
         <div className={'card status-card' + (status ? ' ended' : '')} role="status" aria-live="polite" data-testid="game-status">
           <b>{statusText}</b>
           {status && <p className="sm">{status.result === '1/2-1/2' ? 'Boa partida!' : (status.result === '1-0') === (user === 'w') ? 'Parabéns, você venceu!' : 'Não foi desta vez. Veja na análise onde a partida mudou.'}</p>}
+          {st.drawNote && <p className="sm" data-testid="draw-note">{st.drawNote}</p>}
           {st.error && <p className="sm bad">{st.error} <button className="btn" onClick={retry}>Tentar de novo</button></p>}
         </div>
         <MoveList startFen={s.startFen} moves={s.plies.map((p) => ({ san: p.san }))} current={s.plies.length} />
         <div className="toolbar">
           <button className="btn" onClick={undo} disabled={st.thinking || s.plies.length === 0} data-testid="undo"><Icon name="desfazer" /> Desfazer</button>
           <button className="btn" onClick={flip} data-testid="flip"><Icon name="virar" /> Virar</button>
+          {!status && <button className="btn" onClick={offerDraw} disabled={st.thinking} data-testid="offer-draw">½ Oferecer empate</button>}
           {!status && <button className="btn" onClick={resign} data-testid="resign"><Icon name="bandeira" /> Abandonar</button>}
           <button className="btn" onClick={closeGame} data-testid="new-game"><Icon name="mais" /> Nova partida</button>
         </div>

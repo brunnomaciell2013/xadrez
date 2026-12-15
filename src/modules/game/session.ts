@@ -6,7 +6,7 @@ export interface Ply { uci: string; san: string; fen: string; from: number; to: 
 
 export const REASONS: Record<string, string> = {
   checkmate: 'xeque-mate', stalemate: 'afogamento', insufficient: 'material insuficiente',
-  fifty: 'regra dos 50 lances', threefold: 'tripla repetição', resign: 'abandono'
+  fifty: 'regra dos 50 lances', threefold: 'tripla repetição', resign: 'abandono', agreement: 'acordo'
 };
 
 export class GameSession {
@@ -14,6 +14,7 @@ export class GameSession {
   readonly plies: Ply[] = [];
   private g: Game;
   resigned: 'w' | 'b' | null = null;
+  drawAgreed = false;
 
   constructor(startFen: string = START_FEN, uciMoves: string[] = []) {
     this.startFen = startFen;
@@ -47,12 +48,16 @@ export class GameSession {
   undo(n = 1): void {
     for (let i = 0; i < n && this.plies.length; i++) { this.g.undo(); this.plies.pop(); }
     this.resigned = null;
+    this.drawAgreed = false;
   }
 
   resign(side: 'w' | 'b'): void { this.resigned = side; }
+  /** Empate por acordo (as regras oficiais permitem a qualquer momento da partida). */
+  agreeDraw(): void { this.drawAgreed = true; }
 
   status(): GameStatus | null {
     if (this.resigned) return { result: this.resigned === 'w' ? '0-1' : '1-0', reason: 'resign' };
+    if (this.drawAgreed) return { result: '1/2-1/2', reason: 'agreement' };
     return this.g.status();
   }
 

@@ -178,3 +178,12 @@ test('item 16: abrir de novo o mesmo endereço recarrega a posição', async ({ 
   await expect(page.locator('.pc[data-at="e2"]')).toHaveAttribute('data-piece', 'P');
   await expect(page.locator('.pc[data-at="e4"]')).toHaveCount(0);
 });
+
+test('4A: oferecer empate numa posição equilibrada — o computador aceita', async ({ page }) => {
+  await page.goto('./#/jogar');
+  await page.locator('[data-level="maximo"]').click(); await page.getByTestId('start-game').click();
+  await move(page, 'e2', 'e4'); await yourTurn(page);
+  await page.getByTestId('offer-draw').click();
+  await expect(page.getByTestId('game-status')).toContainText('Empate por acordo', { timeout: 30_000 });
+  await expect(page.getByTestId('draw-note')).toContainText('aceitou');
+});
