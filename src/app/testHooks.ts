@@ -5,8 +5,18 @@ import * as clock from '../modules/clock/index.ts';
 import { closeDb } from '../modules/storage/db.ts';
 import { getEngine } from './services.ts';
 import { go } from './router.ts';
+import { getPlayState, userMove } from './playStore.ts';
+import { Rules } from '../modules/rules/index.ts';
+import { soundLog } from './sounds.ts';
 
-export interface TestApi { storage: typeof storage; clock: typeof clock; closeDb: typeof closeDb; go: typeof go; engineStats: () => { restarts: number; skipped: number } }
+/** Etapa 4C: o teste joga uma partida inteira rápido. Faz o lance pela mesma função que o toque no tabuleiro usa. */
+const play = {
+  info: () => { const st = getPlayState(), g = st.game; return g ? { fen: g.s.fen, turn: g.s.turn, user: g.user, thinking: st.thinking, plies: g.s.plies.length, status: g.s.status(), legal: g.s.legalMoves().map((m) => Rules.uci(m)), clock: g.clock?.snapshot() ?? null } : null; },
+  move: (uci: string) => { const g = getPlayState().game; const m = g?.s.legalMoves().find((x) => Rules.uci(x) === uci); if (m) userMove(m); return !!m; },
+  sounds: () => [...soundLog]
+};
+
+export interface TestApi { play: typeof play; storage: typeof storage; clock: typeof clock; closeDb: typeof closeDb; go: typeof go; engineStats: () => { restarts: number; skipped: number } }
 declare global { interface Window { __xadrezTeste?: TestApi } }
 
 export function isTestMode(): boolean {
@@ -15,5 +25,5 @@ export function isTestMode(): boolean {
 
 export function installTestHooks(): void {
   if (!isTestMode()) return;
-  window.__xadrezTeste = { storage, clock, closeDb, go, engineStats: () => ({ restarts: getEngine().restarts, skipped: getEngine().skipped }) };
+  window.__xadrezTeste = { play, storage, clock, closeDb, go, engineStats: () => ({ restarts: getEngine().restarts, skipped: getEngine().skipped }) };
 }

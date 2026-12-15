@@ -97,6 +97,39 @@ button { font: inherit; color: inherit; }
 .nav-row { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
 .board-with-bar { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; }
 
+/* ---- relógio (etapa 4C) ---- */
+.setup h2 .ico { vertical-align: -3px; }
+.tc-picker { display: grid; gap: 8px; margin-bottom: 6px; }
+.tc-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: center; }
+.tc-cat { font-size: .8rem; font-weight: 600; color: var(--muted); }
+.tc-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.tc { background: var(--surface2); border: 2px solid transparent; border-radius: 10px; padding: 8px 4px; min-height: 44px; cursor: pointer; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tc:hover { background: var(--surface3); }
+.tc.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.tc.wide { width: 100%; }
+.tc-custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; background: var(--surface2); border-radius: 10px; padding: 10px 12px; }
+.tc-custom label { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); flex: 1 1 110px; }
+.tc-custom input { width: 100%; min-height: 44px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.tc-plus { font-weight: 700; padding-bottom: 10px; color: var(--muted); }
+.tc-error { flex-basis: 100%; margin: 0; }
+.tc-desc { margin: 4px 0 16px; }
+.tc-tag { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; }
+.player { min-height: 46px; }
+.player .pname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player.turn .pname { color: var(--ink); }
+.play .player:not(.turn) .pname { color: var(--muted); font-weight: 500; }
+.clock { margin-left: auto; flex: none; display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 104px; height: 40px; padding: 0 12px; border-radius: 8px;
+  background: var(--surface2); color: var(--muted); border: 1px solid var(--line); font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .01em; transition: background .2s, color .2s; }
+.clock.active { background: var(--ink); color: var(--bg); border-color: transparent; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
+.clock.low:not(.active) { color: var(--bad); }
+.clock.low.active, .clock.flagged { background: var(--bad); color: #fff; border-color: transparent; }
+.clock.low.running { animation: clock-pulse 1s ease-in-out infinite; }
+@keyframes clock-pulse { 50% { box-shadow: 0 0 0 4px rgba(227, 106, 90, .35); } }
+@media (prefers-reduced-motion: reduce) { .clock.low.running { animation: none; } }
+.board-holder { position: relative; }
+.pause-cover { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; border-radius: 6px;
+  background: rgba(11, 19, 34, .82); color: #fff; backdrop-filter: blur(4px); font-size: 1.2rem; }
+
 /* ---- tabuleiro ---- */
 .board-wrap { width: 100%; }
 .board { position: relative; width: 100%; aspect-ratio: 1; border-radius: 6px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: var(--shadow); }
@@ -181,6 +214,9 @@ button { font: inherit; color: inherit; }
   .board-with-bar { grid-template-columns: 22px minmax(0, 1fr); gap: 6px; }
   .evalbar-num { font-size: .5rem; }
   .toast { left: 12px; right: 12px; bottom: 80px; max-width: none; }
+  .clock { font-size: 1.3rem; min-width: 96px; height: 38px; padding: 0 10px; }
+  .player { min-height: 42px; padding: 3px 2px; }
+  .tc-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
 /* ---- celular deitado (pouca altura): menu só com ícones e tabuleiro ao lado dos painéis (etapa 3F) ---- */
@@ -193,7 +229,9 @@ button { font: inherit; color: inherit; }
   .board-page { grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
   .board-col { width: calc(100dvh - 96px); max-width: calc(100dvh - 96px); }
   .play .board-col { width: calc(100dvh - 110px); max-width: calc(100dvh - 110px); }
-  .player { padding: 2px; font-size: .85rem; }
+  .player { padding: 2px; font-size: .85rem; min-height: 36px; }
+  .clock { height: 32px; font-size: 1.15rem; min-width: 88px; }
+  .play.with-clock .board-col { width: calc(100dvh - 120px); max-width: calc(100dvh - 120px); }
   .nav-row { margin-top: 6px; }
   .nav-row .btn { min-height: 36px; }
 }

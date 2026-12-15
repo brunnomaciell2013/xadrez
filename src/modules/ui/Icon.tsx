@@ -13,7 +13,11 @@ const P: Record<string, string> = {
   desfazer: 'M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3',
   voltar: 'M15 5l-7 7 7 7', avancar: 'M9 5l7 7-7 7', inicioLista: 'M17 5l-7 7 7 7 M7 5v14', fimLista: 'M7 5l7 7-7 7 M17 5v14',
   bandeira: 'M5 21V4 M5 4h11l-2 4 2 4H5',
-  mais: 'M12 5v14 M5 12h14'
+  mais: 'M12 5v14 M5 12h14',
+  relogio: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M12 9v4l2.5 1.5 M10 2h4',
+  pausa: 'M9 5v14 M15 5v14', play: 'M7 4l13 8-13 8z',
+  somOn: 'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11',
+  somOff: 'M4 9h4l5-4v14l-5-4H4z M16 9l5 6 M21 9l-5 6'
 };
 export function Icon({ name, size = 22 }: { name: string; size?: number }) {
   return <svg className="ico" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[name] ?? ''} /></svg>;
