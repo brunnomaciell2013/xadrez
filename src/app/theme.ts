@@ -11,11 +11,21 @@ export function applyTheme(t: ThemeChoice): void {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b1322' : '#f4f6fa');
 }
 
+// Cópia instantânea do tema (etapa 4F): o banco só responde um instante depois de abrir o app; sem esta cópia,
+// quem escolheu o tema escuro via a tela clara piscar ao abrir. O banco continua sendo o guardado principal.
+const QUICK = 'xadrez-tema';
+function quickWrite(t: ThemeChoice): void { try { localStorage.setItem(QUICK, t); } catch { /* bloqueado: fica só o banco */ } }
+/** Tema para a primeira pintura da tela (sem esperar o banco). */
+export function quickTheme(): ThemeChoice {
+  try { return readTheme({ [KEYS.theme]: localStorage.getItem(QUICK) }); } catch { return 'auto'; }
+}
+
 export async function loadTheme(): Promise<ThemeChoice> {
-  try { return readTheme(await storage.getSettings()); } catch { return 'auto'; }
+  try { const t = readTheme(await storage.getSettings()); quickWrite(t); return t; } catch { return quickTheme(); }
 }
 
 export async function saveTheme(t: ThemeChoice): Promise<void> {
+  quickWrite(t);
   try { await storage.updateSettings({ [KEYS.theme]: t }); } catch { /* sem armazenamento: vale só nesta visita */ }
 }
 

@@ -181,8 +181,9 @@ test('4F: Configurações — tema, sons e nome ficam guardados; o nome vai para
   await page.getByTestId('settings-name-save').click();
   await expect(page.getByTestId('settings-msg')).toContainText('“Bruno Maciel”');
   await expect(page.getByTestId('settings-name')).toHaveValue('Bruno Maciel');
-  // recarregar: tudo volta
-  await page.reload();
+  // recarregar: tudo volta; o tema escuro já está aplicado na primeira pintura (sem piscar a tela clara)
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('escuro');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'escuro');
   await expect(page.getByTestId('settings-sound')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('settings-name')).toHaveValue('Bruno Maciel');

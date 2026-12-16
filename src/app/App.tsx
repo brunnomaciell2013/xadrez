@@ -5,7 +5,7 @@ import { StorageFullError, StorageUnavailableError, onDbBlocked, type GameRecord
 import type { MigrationReport } from '../modules/storage/index.ts';
 import { registerPwa } from './pwa.ts';
 import { useRoute, type View } from './router.ts';
-import { applyTheme, loadTheme, saveTheme, THEME_LABEL, type ThemeChoice } from './theme.ts';
+import { applyTheme, loadTheme, quickTheme, saveTheme, THEME_LABEL, type ThemeChoice } from './theme.ts';
 import { Icon } from '../modules/ui/index.ts';
 import { Home } from './screens/Home.tsx';
 import { setPlaySaver, restoreActiveGame } from './playStore.ts';
@@ -36,7 +36,7 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [update, setUpdate] = useState<(() => void) | null>(null);
   const [dbBlocked, setDbBlocked] = useState(false);
-  const [theme, setTheme] = useState<ThemeChoice>('auto');
+  const [theme, setTheme] = useState<ThemeChoice>(quickTheme);       // 4F: sem piscar o tema errado ao abrir
 
   useEffect(() => onDbBlocked(setDbBlocked), []);
   useEffect(() => { void registerPwa((apply) => setUpdate(() => apply)); }, []);

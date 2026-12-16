@@ -92,6 +92,57 @@ Planejamento aprovado: documento "Xadrez 2.0 — Planejamento da Fase 4". A fase
 - **Proteção contra perda de dados, testada de forma mais dura:** o processo do navegador foi **morto à força** (SIGKILL, como o sistema faz ao encerrar um app), 22 vezes, de 0 a 2 s depois de um lance, inclusive no mesmo instante do lance do usuário. Em **todas** a partida voltou com a mesma identificação, posição coerente, histórico com uma partida só e os mesmos lances da partida retomada (sem duplicar nem corromper). **O lance do usuário nunca se perdeu.** Só o lance do computador feito poucos milissegundos antes da morte às vezes não chegou a ser gravado; ao reabrir, o computador joga de novo (regra da 4D), sem prejuízo para o usuário.
 - **Observação técnica:** nesses testes, a cópia instantânea (`localStorage`) **não sobreviveu** à morte forçada do Chromium (o navegador grava esse tipo de dado no disco com atraso). Quem garantiu tudo foi o banco (IndexedDB), que grava cada lance numa transação. A cópia instantânea continua útil quando o navegador fecha normalmente, mas não deve ser considerada a proteção principal. No iPhone (Safari/WebKit) o comportamento pode ser diferente e só pode ser conferido no aparelho real.
 
+## Etapa 4F — Minhas partidas, preferências, critérios e auditoria (15/12/2026, aguardando aprovação do usuário)
+
+**Decisões aprovadas (15/12/2026), sobre divergências entre o planejamento e o código:** (1) tela de Configurações **mínima** (tema, sons e nome); motor, voz e backup continuam na Fase 9; (2) campo simples **"Seu nome"**, usado só no PGN exportado (perfil e nome do Chess.com continuam na Fase 8); (3) "Importar PGN" continua no Analisar, com um **atalho** em Minhas partidas; (4) partidas sem resultado que não estão abertas no Jogar aparecem como **"Interrompida"**.
+
+- **Minhas partidas** (menu Histórico; `src/app/screens/History.tsx` e o módulo sem tela `src/modules/history/`): lista da mais nova para a mais antiga com data, adversário ("Computador (nível)" ou, na importada, "Fulano × Beltrano"), resultado do ponto de vista do usuário (Vitória, Derrota, Empate, Em andamento, Interrompida; na importada, `1-0`/`0-1`/`½-½`, porque saber qual lado é você é da Fase 8), motivo, controle de tempo, lances completos e cor do usuário. Botões: **Analisar** (ou Continuar, na partida em andamento), **Exportar** (com o nome escolhido) e **Apagar com confirmação** ("Não dá para desfazer"; Cancelar não apaga). **"Exportar todas"** mudou do Analisar para cá (decisão 3 da 4E). "Mostrar mais" de 30 em 30. Partidas de teste (`?teste=1`) não aparecem.
+- **Partida em andamento protegida:** a partida aberta no Jogar (mesmo terminada, enquanto não se toca em "Nova partida") não pode ser apagada: o botão fica desligado com explicação, e `storage.deleteSavedGame` recusa na mesma transação que confere a gaveta da 4D. Depois de "Nova partida" ela vira "Interrompida" (se não terminou) e pode ser apagada; não volta ao recarregar.
+- **Duas abas:** apagar ou guardar numa aba atualiza a lista na outra (`BroadcastChannel`, sem internet); a lista também se atualiza ao voltar para o app.
+- **Configurações mínima** (`src/app/screens/Settings.tsx`): tema (automático, claro, escuro), sons (o mesmo botão do Jogar, desligados por padrão) e "Seu nome" (até 30 letras, sem caracteres de controle; vazio = "Você"). No celular, Configurações não cabe na barra inferior: o caminho é o botão "Configurações" no Início.
+- **Preferências guardadas sem se apagar** (`src/modules/settings/` e `storage.updateSettings`): cada gravação muda só a própria chave, lendo e gravando na mesma transação; configurações da versão 6 são preservadas. Antes, tema e som liam e regravavam o registro inteiro cada um por conta própria. Leitura conferida: valor estranho volta ao padrão sem travar a tela.
+- **Última configuração da partida** (cor, nível, tempo e personalizado) gravada ao tocar em "Começar partida" e de volta ao reabrir o app (antes ficava só na memória). Uma escolha feita na tela vale mais que a guardada, mesmo se esta chegar um instante depois.
+- **Nome no PGN:** `writeRecord`/`writeRecords` aceitam `userName`; partidas jogadas aqui saem com o nome no lugar de "Você" (aspas e barras com escape). Partidas importadas mantêm os jogadores do arquivo. A identidade (`AppGameId`) não muda.
+- **Tema sem piscar:** ao abrir o app, quem escolheu o tema escuro via a tela clara por cerca de 0,1 s (o app começava em "automático" até o banco responder; isso já acontecia antes da 4F). Agora o tema tem uma cópia instantânea (`localStorage`, `xadrez-tema`) aplicada antes da primeira pintura; o banco continua sendo o guardado principal. Encontrado na auditoria.
+- **Pequenos ajustes:** o Início conta "lances" como lances completos (antes contava meios-lances), igual à lista; ícone novo de lixeira.
+- **Arquivos:** novos `src/app/screens/History.tsx`, `src/app/screens/Settings.tsx`, `src/app/prefs.ts`, `tests/unit/fase4f.test.ts`, `tests/unit/fase4-criterios.test.ts`, `tests/e2e/historico-4f.spec.ts`; preenchidos `src/modules/history/index.ts` e `src/modules/settings/index.ts` (eram só o lugar reservado); alterados `App.tsx` (rotas e tema), `main.tsx` (tema na abertura), `theme.ts`, `sounds.ts`, `Play.tsx`, `Analyze.tsx` (saiu "Exportar todas"; atalho de importar), `Home.tsx`, `pgn/write.ts` e `pgn/index.ts` (nome), `storage/index.ts` (`updateSettings`, `deleteSavedGame`), `Icon.tsx`, `global.css`, e o teste da 4E que procurava "Exportar todas" no Analisar. **Intocados:** `core.js`, motor, núcleo do relógio, `resume.ts`, `session.ts`, leitor de PGN, estrutura do banco (sem mudança de versão), migração da v6 e a `main`.
+
+### Critérios de conclusão da Fase 4 que ainda não tinham teste próprio
+
+- **Relógio: erro ≤ 0,1 s em 60 s de jogo real** (`tests/unit/fase4-criterios.test.ts`): 60 s de hora real, 15 lances alternados com incremento de 2 s, 402 verificações irregulares e o app travado por 1,5 s. **Maior erro: 1 a 2 ms** (limite: 100 ms). Antes só havia o teste de 10 s.
+- **PGN aceito por outro programa (Stockfish lendo lance a lance):** 1.000 partidas sorteadas a partir da lista de lances do **próprio Stockfish 18**, exportadas pelo app num arquivo só (com nome) e lidas de volta; o Stockfish conferiu **cada um dos 60.693 lances** (`go perft 1`) e a posição final (comando `d`) de cada partida. **0 erros**, com 146 promoções e 824 roques.
+
+### Testes da 4F
+
+- **Unidade** (`tests/unit/fase4f.test.ts`, 8): preferências e valores estranhos; nome (limpeza, 30 letras contando letras e não bytes, aspas); última configuração conferida; linhas da lista (vitória, derrota de pretas, empate, interrompida, em andamento, partidas antigas da v6, dados incompletos, importadas com tempo do cabeçalho); ordem e 1.000 partidas em menos de 0,5 s; nome no PGN dos dois lados, em várias partidas e preservando os jogadores das importadas. Mais 2 testes de critério (acima).
+- **Navegador** (`tests/e2e/historico-4f.spec.ts`, 9 × 3 tamanhos = 27): lista completa, analisar, exportar uma, a importada e todas; apagar com Cancelar e Apagar, contagem do Início; partida em andamento protegida e depois apagável sem voltar; "Mostrar mais" com 65 partidas e duas abas; Configurações (tema na primeira pintura, sons, nome no PGN do Jogar, 4 gravações ao mesmo tempo sem perda); última configuração (personalizado, prontos, "Sortear", dado estranho); atalho de importar e caminho para Configurações no celular; sem rolagem lateral e botões ≥ 36 px; **fechar e reabrir SEM internet com partida em andamento** (partida retomada com o relógio, tema e nome preservados, lista com "Em andamento", exportar todas offline, última configuração guardada).
+- **Resultado local** (app montado oficialmente, Chrome real): tipos e montagem OK; **128 de unidade** (118 anteriores + 8 + 2) e **218 no navegador** (191 anteriores + 27), 4 pulados de propósito, **0 falhas**, inclusive os testes sem internet.
+- **GitHub Actions, commit 1 (`8145b73`, run 49694063756): verde**: 126 de unidade e 218 no navegador (4 pulados de propósito), 0 falhas. O resultado do commit 2 (critérios, tema sem piscar e esta documentação) está no roteiro do Projeto e no relatório da etapa.
+
+### Auditoria funcional (8 tamanhos, app montado oficial)
+
+Tamanhos: computador 1440×900, notebook 1280×720, tablet em pé 768×1024, Android 412×915, iPhone 390×844, celular pequeno 360×640 e **2 celulares deitados** (844×390 e 640×360). Em cada um, com **500 partidas guardadas**: abrir a lista, "Mostrar mais", abrir a confirmação e o menu de exportar, apagar pela tela, exportar todas (499 conferidas), mudar tema e nome e recarregar, jogar com relógio 3+2, exportar com o nome, recarregar e retomar, conferir "Em andamento" protegida, "Nova partida" com a configuração lembrada, atalho de importar com arquivo do Chess.com, Início e 20 voltas por todas as telas.
+
+| Item | Resultado |
+| --- | --- |
+| Conferências por tamanho | **20 de 20** ou **21 de 21** nos 8 tamanhos (depois das correções abaixo) |
+| Rolagem lateral (Minhas partidas, Configurações, Jogar, Analisar, Início) | nenhuma |
+| Tabuleiro inteiro na tela (Jogar e Analisar) | 8 de 8 |
+| Botões menores que 36 px | nenhum |
+| Lista com 500 partidas aparece em | 49 a 95 ms |
+| Memória depois de 100 trocas de tela | 10 a 25 MB, sem crescer sem parar |
+| Erros de JavaScript | 0 |
+| Problemas encontrados e corrigidos | **tema piscando ao abrir** (baixa; anterior à 4F; corrigido) e "Baixar .pgn" quebrando em duas linhas na lista no computador (visual; corrigido) |
+| Problemas altos ou médios em aberto | nenhum |
+
+Na primeira passada, a conferência "tabuleiro inteiro na tela" do Analisar falhou em 6 tamanhos por erro do roteiro da auditoria (media a posição com a página rolada pelo atalho de importar; o tabuleiro de 546 px cabia na tela de 720 px). O roteiro foi corrigido para medir o tamanho; o app não mudou.
+
+### Pendências e limites
+
+- **No iPhone real** (o Playwright não reproduz o iOS): abrir `.pgn` pelo app Arquivos e o menu Compartilhar (4E); fechar o app à força no meio da partida, com e sem relógio (WebKit); Minhas partidas e Configurações no aparelho; Safari e app instalado guardam dados separados (já conhecido).
+- A confirmação de apagar é na própria linha (não uma janela do sistema), para funcionar igual no iPhone.
+- Partidas importadas não dizem qual lado é você; estatísticas, filtros e perfil são da Fase 8.
+
 ## Próximas etapas
 
-4F Minhas partidas (histórico, "Exportar todas" vai para lá), configurações, auditoria.
+A Fase 4 termina com a aprovação da 4F pelo usuário e os testes no iPhone real. A seguir: Fase 5 (níveis calibrados).
