@@ -146,3 +146,5 @@ Na primeira passada, a conferência "tabuleiro inteiro na tela" do Analisar falh
 ## Próximas etapas
 
 A Fase 4 termina com a aprovação da 4F pelo usuário e os testes no iPhone real. A seguir: Fase 5 (níveis calibrados).
+
+**Situação em 15/12/2026, 23h:** por decisão do usuário, a Fase 5 começou **sem a Fase 4 formalmente aprovada**. Os testes no iPhone real (lista em "Pendências e limites") continuam **pendentes** e serão feitos quando ele tiver disponibilidade.
