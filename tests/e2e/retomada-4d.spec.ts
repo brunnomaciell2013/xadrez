@@ -17,6 +17,19 @@ async function move(page: Page, a: string, b: string) { await page.locator(`[dat
 async function yourTurn(page: Page) { await expect(page.getByTestId('game-status')).toContainText('Sua vez', { timeout: 30_000 }); }
 const info = (page: Page) => page.evaluate(() => window.__xadrezTeste!.play.info());
 const ms = async (page: Page, side: 'w' | 'b') => Number(await page.getByTestId(`clock-${side}`).getAttribute('data-ms'));
+/**
+ * Lance do usuário que é sempre legal: o pedido, se a resposta do computador permitir; senão (por exemplo,
+ * ele deu xeque com ...Bb4+ ou ...Qa5+ depois de 2. d4), outro lance legal. Espera o lance E a resposta do
+ * computador pela contagem de lances — o texto "Sua vez" já estava na tela antes do lance e não prova nada.
+ * (Correção de 15/12/2026: o teste falhava em ~10% das vezes porque Cf3 era ilegal em xeque; o app estava certo.)
+ */
+async function moveThenReply(page: Page, from: string, to: string) {
+  const i = (await info(page))!;
+  const u = i.legal.includes(from + to) ? from + to : i.legal.find((x) => x.length === 4)!;
+  await move(page, u.slice(0, 2), u.slice(2, 4));
+  await expect.poll(async () => (await info(page))!.plies, { timeout: 30_000 }).toBe(i.plies + 2);
+  await yourTurn(page);
+}
 /** abre o app de novo, numa aba nova do mesmo navegador (mesmos dados guardados) */
 async function reopen(ctx: BrowserContext, hash = '#/jogar'): Promise<Page> {
   const p = await ctx.newPage();
@@ -58,7 +71,7 @@ test('4D: sem relógio — atualizar a página mantém lances, posição, vez, n
   await yourTurn(page);
   await page.waitForTimeout(1500);
   expect((await info(page))!.plies, 'o computador não jogou de novo').toBe(4);
-  await move(page, 'g1', 'f3'); await yourTurn(page);
+  await moveThenReply(page, 'g1', 'f3');
   expect((await info(page))!.plies).toBe(6);
   await expect(page.getByTestId('resume-note')).toHaveCount(0);           // o aviso some depois do próximo lance
   // a partida salva tem os mesmos lances (uma só, sem cópias)
@@ -312,7 +325,7 @@ test('4D: fechamento inesperado do navegador inteiro e reabrir SEM internet — 
   const spentClosed = before.clock!.remaining.w - i.clock!.remaining.w;   // remaining guardado não muda…
   expect(spentClosed).toBe(0);
   expect(await ms(page, 'w')).toBeLessThanOrEqual(before.clock!.remaining.w - 2000);   // …mas o mostrador desconta o tempo fechado
-  await move(page, 'g1', 'f3'); await yourTurn(page);                   // o Stockfish responde offline
+  await moveThenReply(page, 'g1', 'f3');                               // o Stockfish responde offline
   expect((await info(page))!.plies).toBe(6);
   await ctx.close();
   fs.rmSync(dir, { recursive: true, force: true });
