@@ -49,13 +49,27 @@ export function subscribePlay(f: () => void): () => void { listeners.add(f); ret
 export function setPlaySaver(f: Saver): void { saver = f; }
 
 /**
+ * A partida salva (histórico) a partir da partida em andamento. Etapa 4E: cada lance leva também o tempo
+ * que sobrou no relógio depois dele (`clk`, em ms), para o PGN exportado ter o [%clk].
+ */
+function buildRecord(g: ActiveGame): GameRecord | null {
+  if (!g.s.plies.length) return null;
+  const rec: GameRecord = { ...g.s.toRecord(g.id, g.user, g.level.id, g.date), timeControl: g.clock?.control.id ?? null };
+  const after = g.clock?.history.after;
+  if (after) rec.moves = rec.moves.map((m, i) => (typeof after[i] === 'number' ? { ...m, clk: after[i] } : m));
+  return rec;
+}
+/** A partida da tela Jogar como registro (para exportar em PGN), ou null se ainda não tem lances. */
+export function currentGameRecord(): GameRecord | null { const g = state.game; return g ? buildRecord(g) : null; }
+
+/**
  * Grava a partida: o retrato da partida em andamento (sempre) e a partida salva (se já tem lances),
  * juntos. O número da gravação (rev) cresce na hora, então as gravações nunca ficam fora de ordem.
  */
 export function persist(): Promise<unknown> {
   const g = state.game;
   if (!g || !saver) return Promise.resolve();
-  const rec: GameRecord | null = g.s.plies.length ? { ...g.s.toRecord(g.id, g.user, g.level.id, g.date), timeControl: g.clock?.control.id ?? null } : null;
+  const rec = buildRecord(g);
   const active = captureActive({ s: g.s, id: g.id, date: g.date, user: g.user, level: g.level.id, bottom: g.bottom, paused: !!state.paused, lowWarned: !!g.lowWarned, clock: g.clock, rev: ++g.rev });
   quickSave({ state: active });                    // cópia instantânea: vale mesmo se o app fechar antes do banco terminar
   return saver(rec, true, active).then((r) => {

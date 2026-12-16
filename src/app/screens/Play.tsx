@@ -6,9 +6,19 @@ import { Board } from '../../modules/board/index.ts';
 import { LEVELS, REASONS } from '../../modules/game/index.ts';
 import { TIME_CONTROLS, CUSTOM_LIMITS, CATEGORY_LABEL, clockFace, controlLabel, parseCustom, timeControlById, type ChessClock, type TimeControl } from '../../modules/clock/index.ts';
 import { MoveList, Icon } from '../../modules/ui/index.ts';
-import { getPlayState, subscribePlay, startGame, userMove, undo, resign, flip, closeGame, retry, persist, offerDraw, pause, resume, checkFlag } from '../playStore.ts';
+import { currentGameRecord, getPlayState, subscribePlay, startGame, userMove, undo, resign, flip, closeGame, retry, persist, offerDraw, pause, resume, checkFlag } from '../playStore.ts';
 import { loadSoundSetting, setSoundsEnabled, soundsEnabled, subscribeSounds } from '../sounds.ts';
 import { go } from '../router.ts';
+import { PgnExport } from '../PgnExport.tsx';
+import { pgnFileName, writeRecord } from '../../modules/pgn/index.ts';
+
+/** Etapa 4E: a partida da tela em PGN (com [%clk] quando há relógio). Funciona durante e depois da partida. */
+function exportPlayed(): { text: string; name: string } | { error: string } {
+  const r = currentGameRecord();
+  if (!r) return { error: 'Faça pelo menos um lance para exportar a partida.' };
+  const d = new Date(r.date), p = (n: number) => String(n).padStart(2, '0');
+  return { text: writeRecord(r), name: pgnFileName(`partida-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}h${p(d.getMinutes())}`) };
+}
 
 type ColorChoice = 'w' | 'b' | 'sorteio';
 const RESULT_TEXT: Record<string, string> = { '1-0': 'Brancas vencem', '0-1': 'Pretas vencem', '1/2-1/2': 'Empate' };
@@ -194,6 +204,7 @@ export function Play() {
           <button className="btn" onClick={closeGame} data-testid="new-game"><Icon name="mais" /> Nova partida</button>
         </div>
         {s.plies.length > 0 && <button className="btn primary" onClick={() => { void persist().then(() => go('analisar', { jogo: id })); }} data-testid="analyze-game"><Icon name="analisar" /> Analisar esta partida</button>}
+        {s.plies.length > 0 && <PgnExport label="Exportar PGN" build={exportPlayed} testId="play-export" />}
       </aside>
     </section>
   );

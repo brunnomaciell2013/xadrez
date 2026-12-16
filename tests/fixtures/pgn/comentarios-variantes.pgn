@@ -1,0 +1,16 @@
+% linha de escape: deve ser ignorada
+[Event "Estudo comentado"]
+[Site "Petrolina"]
+[Date "2026.12.10"]
+[Round "1"]
+[White "Mestre, \"o Professor\""]
+[Black "Aluno \\ Iniciante"]
+[Result "0-1"]
+[Annotator "Professor"]
+[PlyCount "8"]
+
+{Abertura italiana com uma armadilha clássica.} 1. e4 $1 {O melhor lance segundo muitos.}
+(1. d4 d5 (1... Nf6 2. c4 e6 {Defesa Nimzo-Índia à vista.}) 2. c4 $5) 1... e5 2. Nf3
+Nc6 3. Bc4 ; comentário de linha
+Nd4?! (3... Bc5 {A clássica.} 4. c3 (4. O-O Nf6) 4... Nf6) 4. Nxe5?? (4. Nxd4 exd4 5.
+O-O {Melhor.}) 4... Qg5 $19 {As pretas ganham.} 0-1

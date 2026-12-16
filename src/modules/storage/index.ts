@@ -79,6 +79,23 @@ export async function listGames(): Promise<GameRecord[]> { return (await db.getA
 export function getGame(id: string): Promise<GameRecord | undefined> { return db.get<GameRecord>('games', id); }
 export function deleteGame(id: string): Promise<void> { return db.remove('games', id); }
 
+/**
+ * Etapa 4E: guarda uma partida IMPORTADA de um arquivo PGN. Só acrescenta: se a partida já está guardada
+ * (mesma identificação, ou é uma partida deste app exportada e importada de volta — `sameAs`), nada é
+ * gravado e nada é sobrescrito. Não toca na partida em andamento.
+ */
+export async function saveImportedGame(g: GameRecord, sameAs: string[] = []): Promise<{ added: true; lowSpace: boolean } | { added: false; existingId: string }> {
+  const existing = await db.transaction(['games'], async (tx) => {
+    const os = tx.objectStore('games');
+    for (const id of [g.id, ...sameAs]) if (id && await db.req(os.get(id))) return id;
+    os.put({ ...g, updatedAt: Date.now() });
+    return null;
+  });
+  if (existing) return { added: false, existingId: existing };
+  const sp = await spaceInfo();
+  return { added: true, lowSpace: !!sp?.nearlyFull };
+}
+
 // ---- partida em andamento (etapa 4D) ----
 // Fica na gaveta 'system' (sem mudar a estrutura do banco). O conteúdo é conferido por
 // game/resume.ts ao reabrir; aqui só se guarda e se protege contra gravações fora de ordem.

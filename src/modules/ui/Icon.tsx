@@ -13,6 +13,13 @@ const P: Record<string, string> = {
   desfazer: 'M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3',
   voltar: 'M15 5l-7 7 7 7', avancar: 'M9 5l7 7-7 7', inicioLista: 'M17 5l-7 7 7 7 M7 5v14', fimLista: 'M7 5l7 7-7 7 M17 5v14',
   bandeira: 'M5 21V4 M5 4h11l-2 4 2 4H5',
+  // etapa 4E (PGN)
+  arquivo: 'M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6 M9 16h6',
+  baixar: 'M12 4v11 M7 10l5 5 5-5 M5 20h14',
+  compartilhar: 'M12 15V4 M8 8l4-4 4 4 M6 12v8h12v-8',
+  copiar: 'M9 9h11v11H9z M5 15H4V4h11v1',
+  abrir: 'M3 7h6l2 2h10v10H3z M12 16v-5 M10 13l2-2 2 2',
+  fechar: 'M6 6l12 12 M18 6L6 18',
   mais: 'M12 5v14 M5 12h14',
   relogio: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M12 9v4l2.5 1.5 M10 2h4',
   pausa: 'M9 5v14 M15 5v14', play: 'M7 4l13 8-13 8z',

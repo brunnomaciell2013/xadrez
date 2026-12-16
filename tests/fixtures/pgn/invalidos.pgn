@@ -1,0 +1,51 @@
+[Event "Lance ilegal no meio"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 Ke6 4. Bxc6 1-0
+
+[Event "Primeiro lance ilegal"]
+[Result "*"]
+
+1. e5 e4 *
+
+[Event "Sem lances"]
+[White "C"]
+[Black "D"]
+[Result "1-0"]
+
+1-0
+
+[Event "Posição impossível"]
+[SetUp "1"]
+[FEN "8/8/8/8/8/8/8/8 w - - 0 1"]
+[Result "*"]
+
+1. e4 *
+
+[Event "Chess960"]
+[Variant "Chess960"]
+[Result "*"]
+
+1. e4 *
+
+[Event "Variante com lance ilegal"]
+[Result "1-0"]
+
+1. e4 (1. Ke2 Ke7 Kz9) e5 2. Qh5 (2. Qh7) Nc6 3. Bc4 Nf6 4. Qxf7# 1-0
+
+[Event "Resultado contraditório"]
+[Result "0-1"]
+
+1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0
+
+[Event "Comentário sem fechar"]
+[Result "*"]
+
+1. e4 {aqui o texto foi cortado
+
+[Event "Depois do comentário quebrado"]
+[Result "1-0"]
+
+1. e4 e5 1-0

@@ -6,7 +6,7 @@ export interface GameRecord {
   id: string;
   date: number;              // milissegundos desde 1970
   startFen: string;
-  moves: { uci: string; san: string; t?: number; hint?: number }[];
+  moves: { uci: string; san: string; t?: number; hint?: number; clk?: number }[];   // clk: relógio depois do lance, em ms (4E, para o [%clk])
   userColor: 'w' | 'b';
   level?: string;
   result?: string;
@@ -14,6 +14,10 @@ export interface GameRecord {
   headers?: Record<string, string>;   // novo: nomes e evento de um PGN importado
   summary?: Record<string, unknown>;  // resumo da análise (precisão, rating…)
   updatedAt?: number;                 // novo: quando foi salva pela última vez (decide qual cópia é a mais recente)
+  timeControl?: string | null;        // 4C: controle de tempo ("3+2"); null = sem relógio
+  source?: 'pgn';                     // 4E: partida importada de um arquivo PGN (não é uma partida do usuário)
+  pgn?: string;                       // 4E: texto PGN original (comentários, variantes, anotações e cabeçalhos)
+  importedAt?: number;                // 4E: quando foi guardada a partir do arquivo
   [extra: string]: unknown;           // campos antigos são preservados como vieram
 }
 

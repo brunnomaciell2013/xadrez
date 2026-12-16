@@ -45,7 +45,7 @@ export function Home({ st, onSaveTest, onTheme, theme }: { st: StorageState; onS
 
   useEffect(() => {
     if (st.status !== 'pronto') return;
-    storage.listGames().then((g) => setLast(g.filter((x) => !x.id.startsWith('teste-')).at(-1) ?? null)).catch(() => undefined);
+    storage.listGames().then((g) => setLast(g.filter((x) => !x.id.startsWith('teste-') && x.source !== 'pgn').at(-1) ?? null)).catch(() => undefined);
   }, [st.status, st.games]);
 
   return (
