@@ -1,7 +1,9 @@
 // Sons do Jogar (etapa 4C): lance, captura e aviso de pouco tempo.
 // DESLIGADOS por padrão (decisão 5 da Fase 4). Gerados no próprio aparelho (Web Audio), sem arquivos e sem internet.
-// A preferência fica nas configurações do app (`sounds: true`); a tela de Configurações completa é da 4F.
+// A preferência fica nas configurações do app (`sounds: true`); a chave muda sozinha (4F: storage.updateSettings),
+// e o botão aparece no Jogar e na tela Configurações.
 import { storage } from './services.ts';
+import { readSounds, KEYS } from '../modules/settings/index.ts';
 
 export type SoundKind = 'move' | 'capture' | 'low' | 'end';
 
@@ -16,7 +18,7 @@ export function soundsEnabled(): boolean { return enabled; }
 export function subscribeSounds(f: () => void): () => void { listeners.add(f); return () => { listeners.delete(f); }; }
 
 export function loadSoundSetting(): Promise<boolean> {
-  if (!loaded) loaded = storage.getSettings().then((s) => (enabled = s.sounds === true)).catch(() => false)
+  if (!loaded) loaded = storage.getSettings().then((s) => (enabled = readSounds(s))).catch(() => false)
     .then((v) => { listeners.forEach((f) => f()); return v; });
   return loaded;
 }
@@ -25,7 +27,7 @@ export async function setSoundsEnabled(on: boolean): Promise<void> {
   enabled = on;
   listeners.forEach((f) => f());
   if (on) play('move');                      // o toque no botão libera o áudio no iPhone e serve de amostra
-  try { const s = await storage.getSettings(); await storage.saveSettings({ ...s, sounds: on }); } catch { /* vale só nesta visita */ }
+  try { await storage.updateSettings({ [KEYS.sounds]: on }); } catch { /* vale só nesta visita */ }
 }
 
 const TONES: Record<SoundKind, [number, number, number][]> = {

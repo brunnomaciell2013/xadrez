@@ -232,7 +232,7 @@ test('4E: a partida importada continua aberta ao atualizar a página (só nesta 
   expect(await page.locator('[data-testid="movelist"] .mv:not(.empty)').count()).toBe(0);
 });
 
-test('4E: exportar todas as partidas, copiar e compartilhar (menu do sistema)', async ({ page, context }) => {
+test('4E: exportar todas as partidas (agora em Minhas partidas), copiar e compartilhar (menu do sistema)', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   // simula o menu Compartilhar do aparelho (o Chromium de teste não tem)
   await page.addInitScript(() => {
@@ -247,7 +247,11 @@ test('4E: exportar todas as partidas, copiar e compartilhar (menu do sistema)', 
     await S.saveGame({ kind: 'game', id: 'jogo-a', date: Date.now() - 2000, startFen: F, moves: [{ uci: 'e2e4', san: 'e4' }], userColor: 'w', level: 'casual', result: '*' });
     await S.saveGame({ kind: 'game', id: 'jogo-b', date: Date.now() - 1000, startFen: F, moves: [{ uci: 'd2d4', san: 'd4' }, { uci: 'd7d5', san: 'd5' }], userColor: 'b', level: 'maximo', result: '1-0', reason: 'resign' });
   });
+  // etapa 4F: "Exportar todas" mudou do Analisar para Minhas partidas (decisão 3 da 4E)
+  await page.goto('./?teste=1#/historico');
+  await expect(page.getByTestId('history-row')).toHaveCount(2);
   const all = await download(page, 'pgn-export-all');
+  await page.goto('./?teste=1#/analisar');
   expect(all.name).toMatch(/^minhas-partidas-\d{4}-\d{2}-\d{2}\.pgn$/);
   const f = await parse(page, all.text);
   expect(f.games.map((g) => g.tags.AppGameId)).toEqual(['jogo-a', 'jogo-b']);

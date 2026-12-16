@@ -5,13 +5,15 @@ import { StorageFullError, StorageUnavailableError, onDbBlocked, type GameRecord
 import type { MigrationReport } from '../modules/storage/index.ts';
 import { registerPwa } from './pwa.ts';
 import { useRoute, type View } from './router.ts';
-import { applyTheme, loadTheme, saveTheme, type ThemeChoice } from './theme.ts';
+import { applyTheme, loadTheme, saveTheme, THEME_LABEL, type ThemeChoice } from './theme.ts';
 import { Icon } from '../modules/ui/index.ts';
 import { Home } from './screens/Home.tsx';
 import { setPlaySaver, restoreActiveGame } from './playStore.ts';
 import { Play } from './screens/Play.tsx';
 import { Analyze } from './screens/Analyze.tsx';
 import { Soon } from './screens/Soon.tsx';
+import { History } from './screens/History.tsx';
+import { Settings } from './screens/Settings.tsx';
 import { START_FEN } from '../modules/rules/index.ts';
 
 const MENU: { id: View; label: string; icon: string; fase?: string }[] = [
@@ -19,9 +21,9 @@ const MENU: { id: View; label: string; icon: string; fase?: string }[] = [
   { id: 'jogar', label: 'Jogar', icon: 'jogar' },
   { id: 'analisar', label: 'Analisar', icon: 'analisar' },
   { id: 'aprender', label: 'Aprender', icon: 'aprender', fase: 'Fase 7' },
-  { id: 'historico', label: 'Histórico', icon: 'historico', fase: 'Fase 8' },
+  { id: 'historico', label: 'Histórico', icon: 'historico' },          // etapa 4F: Minhas partidas (estatísticas: Fase 8)
   { id: 'perfil', label: 'Perfil', icon: 'perfil', fase: 'Fase 8' },
-  { id: 'config', label: 'Configurações', icon: 'config', fase: 'Fase 9' }
+  { id: 'config', label: 'Configurações', icon: 'config' }            // etapa 4F: tema, sons e nome (o resto: Fase 9)
 ];
 /** no celular a barra inferior mostra só os 5 principais */
 const MOBILE = new Set<View>(['inicio', 'jogar', 'analisar', 'aprender', 'historico']);
@@ -92,9 +94,12 @@ export function App() {
     await saveGame(g);
   }
 
-  function cycleTheme() {
-    const next: ThemeChoice = theme === 'auto' ? 'escuro' : theme === 'escuro' ? 'claro' : 'auto';
-    setTheme(next); void saveTheme(next);
+  function chooseTheme(next: ThemeChoice) { setTheme(next); void saveTheme(next); }
+  function cycleTheme() { chooseTheme(theme === 'auto' ? 'escuro' : theme === 'escuro' ? 'claro' : 'auto'); }
+
+  /** etapa 4F: depois de apagar em "Minhas partidas", atualiza a contagem e o espaço do Início */
+  async function refreshCount() {
+    try { const games = (await storage.listGames()).length; const space = await storage.spaceInfo(); setSt((s) => ({ ...s, games, space })); } catch { /* segue */ }
   }
 
   const page = MENU.find((m) => m.id === route.view)!;
@@ -108,7 +113,7 @@ export function App() {
           </a>
         ))}
         <button className="item theme-btn desk-only" onClick={cycleTheme} aria-label={'Tema: ' + theme}>
-          <Icon name={theme === 'claro' ? 'sol' : 'lua'} /><span>Tema: {theme === 'auto' ? 'automático' : theme}</span>
+          <Icon name={theme === 'claro' ? 'sol' : 'lua'} /><span>Tema: {THEME_LABEL[theme]}</span>
         </button>
       </nav>
       <main className="content">
@@ -117,7 +122,9 @@ export function App() {
         {update && <p className="notice" role="alert">Há uma versão nova do app. <button className="btn" onClick={update}>Atualizar agora</button></p>}
         {route.view === 'inicio' && <Home st={st} onSaveTest={saveTestGame} onTheme={cycleTheme} theme={theme} />}
         {route.view === 'jogar' && <Play />}
-        {route.view === 'analisar' && <Analyze key={route.key} gameId={route.params.get('jogo')} fen={route.params.get('fen')} />}
+        {route.view === 'analisar' && <Analyze key={route.key} gameId={route.params.get('jogo')} fen={route.params.get('fen')} importar={route.params.get('importar') === '1'} />}
+        {route.view === 'historico' && <History key={route.key} onChanged={() => void refreshCount()} />}
+        {route.view === 'config' && <Settings theme={theme} onTheme={chooseTheme} />}
         {page.fase && <Soon label={page.label} fase={page.fase} />}
         {notice && <p className="notice toast" role="status" onClick={() => setNotice(null)}>{notice}</p>}
       </main>

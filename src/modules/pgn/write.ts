@@ -107,10 +107,14 @@ function pgnDate(ms: number): string {
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Nomes dos jogadores numa partida do app (decisão aprovada: "Você" e "Computador (nível X)"). */
-export function playerNames(rec: Pick<GameRecord, 'userColor' | 'level'>): { White: string; Black: string } {
+/** Opções da exportação. `userName`: nome do usuário (etapa 4F, "Seu nome" nas Configurações); vazio = "Você". */
+export interface WriteOptions { userName?: string }
+
+/** Nomes dos jogadores numa partida do app (decisão aprovada: "Você" e "Computador (nível X)"; o nome é personalizável na 4F). */
+export function playerNames(rec: Pick<GameRecord, 'userColor' | 'level'>, userName?: string): { White: string; Black: string } {
   const comp = `Computador (nível ${levelById(rec.level).label})`;
-  return rec.userColor === 'b' ? { White: comp, Black: 'Você' } : { White: 'Você', Black: comp };
+  const you = typeof userName === 'string' && userName.trim() ? userName.trim() : 'Você';
+  return rec.userColor === 'b' ? { White: comp, Black: you } : { White: you, Black: comp };
 }
 
 function termination(rec: GameRecord): string {
@@ -126,7 +130,7 @@ function termination(rec: GameRecord): string {
  *   comentários, variantes, anotações). Nada do arquivo original se perde ao guardar e exportar de novo.
  * - Jogada no app: cabeçalhos do app e [%clk] em cada lance quando havia relógio.
  */
-export function writeRecord(rec: GameRecord): string {
+export function writeRecord(rec: GameRecord, opts: WriteOptions = {}): string {
   if (typeof rec.pgn === 'string' && rec.pgn.trim()) {
     const g = readPgn(rec.pgn, { maxGames: 1 }).games[0];
     if (g && g.status !== 'invalid') return writeGame(g);
@@ -134,7 +138,7 @@ export function writeRecord(rec: GameRecord): string {
   const tc = typeof rec.timeControl === 'string' ? timeControlById(rec.timeControl) : null;
   const headers: [string, string][] = [
     ['Event', 'Partida contra o computador'], ['Site', 'Professor de Xadrez 2.0'], ['Date', pgnDate(rec.date)], ['Round', '-'],
-    ...(Object.entries(playerNames(rec)) as [string, string][]),
+    ...(Object.entries(playerNames(rec, opts.userName)) as [string, string][]),
     ['Result', normResult(rec.result)],
     ['TimeControl', pgnTimeControl(tc)],
     ['Termination', termination(rec)],
@@ -148,8 +152,8 @@ export function writeRecord(rec: GameRecord): string {
 }
 
 /** Várias partidas num arquivo só, separadas por uma linha em branco. */
-export function writeRecords(recs: GameRecord[]): string {
-  return recs.map(writeRecord).join('\n');
+export function writeRecords(recs: GameRecord[], opts: WriteOptions = {}): string {
+  return recs.map((r) => writeRecord(r, opts)).join('\n');
 }
 
 /** Nome de arquivo seguro (letras, números, - e _). */

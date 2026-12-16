@@ -78,6 +78,22 @@ export async function saveGame(g: GameRecord): Promise<{ lowSpace: boolean }> {
 export async function listGames(): Promise<GameRecord[]> { return (await db.getAll<GameRecord>('games')).sort((a, b) => a.date - b.date); }
 export function getGame(id: string): Promise<GameRecord | undefined> { return db.get<GameRecord>('games', id); }
 export function deleteGame(id: string): Promise<void> { return db.remove('games', id); }
+export type DeleteResult = { ok: true } | { ok: false; reason: 'active' | 'missing' };
+/**
+ * Etapa 4F: apagar pela tela "Minhas partidas". Numa transação só, recusa apagar a partida que está aberta
+ * na tela Jogar (a da gaveta da partida em andamento): apagá-la faria a partida voltar pela metade ou sumir
+ * do histórico enquanto continua na tela.
+ */
+export function deleteSavedGame(id: string): Promise<DeleteResult> {
+  return db.transaction(['games', 'system'], async (tx) => {
+    const slot = await db.req(tx.objectStore('system').get(ACTIVE_KEY)) as ActiveSlot | undefined;
+    if (slot && typeof slot === 'object' && slot.state && typeof slot.state === 'object' && slot.state.id === id) return { ok: false as const, reason: 'active' as const };
+    const games = tx.objectStore('games');
+    if (!(await db.req(games.get(id)))) return { ok: false as const, reason: 'missing' as const };
+    games.delete(id);
+    return { ok: true as const };
+  });
+}
 
 /**
  * Etapa 4E: guarda uma partida IMPORTADA de um arquivo PGN. Só acrescenta: se a partida já está guardada
@@ -166,6 +182,19 @@ export function saveProgress(p: ProgressRecord): Promise<void> {
 export function resetProgress(): Promise<void> { return db.put('progress', { ...EMPTY_PROGRESS }); }
 export async function getSettings(): Promise<Settings> { return (await db.get<Settings>('settings', 'app')) ?? {}; }
 export function saveSettings(s: Settings): Promise<void> { return db.put('settings', s, 'app'); }
+/**
+ * Etapa 4F: muda só as preferências indicadas, lendo e gravando na MESMA transação. Duas gravações ao mesmo
+ * tempo (tema e som, por exemplo) não apagam uma à outra, e as configurações antigas (versão 6) são preservadas.
+ */
+export function updateSettings(patch: Settings): Promise<Settings> {
+  return db.transaction(['settings'], async (tx) => {
+    const os = tx.objectStore('settings');
+    const old = await db.req(os.get('app')) as Settings | undefined;
+    const next = { ...(old && typeof old === 'object' && !Array.isArray(old) ? old : {}), ...patch };
+    os.put(next, 'app');
+    return next;
+  });
+}
 export function listReports(): Promise<ReportRecord[]> { return db.getAll<ReportRecord>('reports'); }
 export function saveReport(r: ReportRecord): Promise<void> { return db.put('reports', r); }
 

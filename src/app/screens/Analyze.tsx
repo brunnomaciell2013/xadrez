@@ -12,11 +12,15 @@ import { LiveAnalysis, evaluateGame, describe, type LiveState } from '../../modu
 import { EvalBar, LinesPanel, MoveList, EvalGraph, Icon } from '../../modules/ui/index.ts';
 import { Rules, START_FEN, type Move } from '../../modules/rules/index.ts';
 import type { Quality } from '../../modules/engine/limits.ts';
-import { readPgn, readPgnAsync, writeGame, writePgnGame, writeRecord, writeRecords, importedId, importedRecord, indexTree, pathKey, nagText, displayComment, commentClock, fileNameFor, pgnFileName, type PgnGame, type PgnFile, type FileAlternative } from '../../modules/pgn/index.ts';
+import { readPgn, readPgnAsync, writeGame, writePgnGame, writeRecord, importedId, importedRecord, indexTree, pathKey, nagText, displayComment, commentClock, fileNameFor, pgnFileName, type PgnGame, type PgnFile, type FileAlternative } from '../../modules/pgn/index.ts';
 import { PgnGamePicker } from '../../modules/ui/index.ts';
 import { PgnExport } from '../PgnExport.tsx';
 import { pgnAccept, readPgnFile } from '../pgnFile.ts';
 import { StorageFullError, type GameRecord } from '../../modules/storage/index.ts';
+import { pgnOptions } from '../prefs.ts';
+
+/** etapa 4F: avisa a lista "Minhas partidas" (inclusive em outras abas) que uma partida foi guardada */
+function announceHistory(): void { try { const c = new BroadcastChannel('xadrez-historico'); c.postMessage('mudou'); c.close(); } catch { /* sem canal */ } }
 
 // A partida importada aberta fica guardada SÓ nesta aba (sessionStorage), para não sumir ao atualizar a página.
 // Não é o banco: nada vai para o histórico sem o usuário tocar em "Guardar".
@@ -54,7 +58,7 @@ function initialLine(fenParam: string | null): { line: Line; msg: string | null 
   return { line: buildLine(START_FEN, [], 'Posição inicial', true), msg: null };
 }
 
-export function Analyze({ gameId, fen: fenParam }: { gameId: string | null; fen: string | null }) {
+export function Analyze({ gameId, fen: fenParam, importar = false }: { gameId: string | null; fen: string | null; importar?: boolean }) {
   const engine = getEngine();
   const [init] = useState(() => initialLine(fenParam));
   const [line, setLine] = useState<Line>(init.line);
@@ -77,6 +81,13 @@ export function Analyze({ gameId, fen: fenParam }: { gameId: string | null; fen:
   const [picker, setPicker] = useState<{ file: PgnFile; name: string } | null>(null);
   const [reading, setReading] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const pgnCardRef = useRef<HTMLDivElement>(null);
+  // etapa 4F: "Importar PGN" em Minhas partidas traz para cá e mostra o botão de abrir arquivo
+  useEffect(() => {
+    if (!importar) return;
+    const t = setTimeout(() => { pgnCardRef.current?.scrollIntoView({ block: 'center' }); pgnCardRef.current?.querySelector<HTMLButtonElement>('[data-testid="pgn-open"]')?.focus({ preventScroll: true }); }, 50);
+    return () => clearTimeout(t);
+  }, [importar]);
   const liveRef = useRef<LiveAnalysis | null>(null);
   const graphCancel = useRef(false);
 
@@ -238,7 +249,7 @@ export function Analyze({ gameId, fen: fenParam }: { gameId: string | null; fen:
     setSaved('busy');
     try {
       const r = await storage.saveImportedGame(importedRecord(tree), tree.tags.AppGameId ? [tree.tags.AppGameId] : []);
-      if (r.added) { setSaved('yes'); setMsg('Partida guardada em Minhas partidas, com comentários, variantes e cabeçalhos do arquivo.' + (r.lowSpace ? ' O espaço do aparelho está quase acabando.' : '')); }
+      if (r.added) { setSaved('yes'); announceHistory(); setMsg('Partida guardada em Minhas partidas, com comentários, variantes e cabeçalhos do arquivo.' + (r.lowSpace ? ' O espaço do aparelho está quase acabando.' : '')); }
       else { setSaved('exists'); setMsg('Esta partida já estava guardada; nada foi duplicado nem substituído.'); }
     } catch (e) {
       setSaved('no');
@@ -247,9 +258,9 @@ export function Analyze({ gameId, fen: fenParam }: { gameId: string | null; fen:
   }
 
   /** O que está na tela, em PGN. */
-  function exportCurrent(): { text: string; name: string } | { error: string } {
+  async function exportCurrent(): Promise<{ text: string; name: string } | { error: string }> {
     if (tree) return { text: writePgnGame(tree), name: fileNameFor(tree) };
-    if (record) return { text: writeRecord(record), name: fileNameFor({ date: record.date }) };
+    if (record) return { text: writeRecord(record, await pgnOptions()), name: fileNameFor({ date: record.date }) };
     if (!line.ucis.length) return { error: 'Ainda não há lances para exportar.' };
     const d = new Date();
     return {
@@ -260,11 +271,6 @@ export function Analyze({ gameId, fen: fenParam }: { gameId: string | null; fen:
       }),
       name: pgnFileName(`analise-${pgnDateToday()}`)
     };
-  }
-  async function exportAll(): Promise<{ text: string; name: string } | { error: string }> {
-    const games = (await storage.listGames()).filter((g) => !g.id.startsWith('teste-'));
-    if (!games.length) return { error: 'Ainda não há partidas guardadas neste aparelho.' };
-    return { text: writeRecords(games), name: pgnFileName(`minhas-partidas-${pgnDateToday()}`) };
   }
 
   function openAlternative(a: FileAlternative) {
@@ -353,18 +359,17 @@ export function Analyze({ gameId, fen: fenParam }: { gameId: string | null; fen:
           <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={4} placeholder="Cole aqui um FEN ou um PGN" aria-label="FEN ou PGN" data-testid="load-input" />
           <button className="btn" onClick={load} data-testid="load-btn">Carregar</button>
         </details>
-        <div className="card pgn-card" data-testid="pgn-card">
+        <div className={'card pgn-card' + (importar ? ' highlight' : '')} data-testid="pgn-card" ref={pgnCardRef}>
           <h2 className="title-sm">Partidas em PGN</h2>
           <input ref={fileRef} type="file" accept={pgnAccept()} hidden onChange={(e) => void onFile(e)} data-testid="pgn-file" />
           <div className="pgn-actions">
             <button className="btn" onClick={() => fileRef.current?.click()} disabled={!!reading} data-testid="pgn-open"><Icon name="abrir" /> Abrir arquivo PGN</button>
             {tree && (saved === 'no' || saved === 'busy') && <button className="btn primary" onClick={() => void saveImport()} disabled={saved === 'busy'} data-testid="pgn-save">Guardar em Minhas partidas</button>}
             <PgnExport label="Exportar esta partida" build={exportCurrent} testId="pgn-export" />
-            <PgnExport label="Exportar todas as partidas" build={exportAll} testId="pgn-export-all" />
             {tree && <button className="btn" onClick={closeImport} data-testid="pgn-close"><Icon name="fechar" /> Fechar a partida importada</button>}
           </div>
           {reading && <p className="sm muted" role="status" data-testid="pgn-reading">{reading}</p>}
-          <p className="sm muted">Os arquivos são lidos no seu aparelho, sem internet. Abrir um arquivo não muda a partida em andamento nem o histórico.</p>
+          <p className="sm muted">Os arquivos são lidos no seu aparelho, sem internet. Abrir um arquivo não muda a partida em andamento nem o histórico. Para exportar todas as partidas, use Minhas partidas (Histórico).</p>
         </div>
         {msg && <p className="notice sm" role="status" data-testid="analysis-msg">{msg}</p>}
       </aside>

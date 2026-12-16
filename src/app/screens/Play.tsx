@@ -1,7 +1,7 @@
 // Tela JOGAR: mostra a partida guardada em playStore.ts (ela não se perde ao trocar de tela).
 // Etapa 4C: escolha do controle de tempo, relógios na tela, pausa e desfazer só sem relógio, sons.
 // Etapa 4D: a partida volta sozinha depois de fechar o app ou atualizar a página. Níveis calibrados: Fase 5.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Board } from '../../modules/board/index.ts';
 import { LEVELS, REASONS } from '../../modules/game/index.ts';
 import { TIME_CONTROLS, CUSTOM_LIMITS, CATEGORY_LABEL, clockFace, controlLabel, parseCustom, timeControlById, type ChessClock, type TimeControl } from '../../modules/clock/index.ts';
@@ -11,22 +11,25 @@ import { loadSoundSetting, setSoundsEnabled, soundsEnabled, subscribeSounds } fr
 import { go } from '../router.ts';
 import { PgnExport } from '../PgnExport.tsx';
 import { pgnFileName, writeRecord } from '../../modules/pgn/index.ts';
+import type { ColorChoice } from '../../modules/settings/index.ts';
+import { getPlaySetup, pgnOptions, savePlaySetup } from '../prefs.ts';
 
-/** Etapa 4E: a partida da tela em PGN (com [%clk] quando há relógio). Funciona durante e depois da partida. */
-function exportPlayed(): { text: string; name: string } | { error: string } {
+/** Etapa 4E: a partida da tela em PGN (com [%clk] quando há relógio). Funciona durante e depois da partida. 4F: com "Seu nome". */
+async function exportPlayed(): Promise<{ text: string; name: string } | { error: string }> {
   const r = currentGameRecord();
   if (!r) return { error: 'Faça pelo menos um lance para exportar a partida.' };
   const d = new Date(r.date), p = (n: number) => String(n).padStart(2, '0');
-  return { text: writeRecord(r), name: pgnFileName(`partida-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}h${p(d.getMinutes())}`) };
+  return { text: writeRecord(r, await pgnOptions()), name: pgnFileName(`partida-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}h${p(d.getMinutes())}`) };
 }
 
-type ColorChoice = 'w' | 'b' | 'sorteio';
 const RESULT_TEXT: Record<string, string> = { '1-0': 'Brancas vencem', '0-1': 'Pretas vencem', '1/2-1/2': 'Empate' };
 const COLOR_NAME = { w: 'brancas', b: 'pretas' } as const;
 const CATEGORIES = ['bullet', 'blitz', 'rapido'] as const;
 
-// a última escolha fica lembrada enquanto o app estiver aberto (a gravação nas configurações é da 4F)
+// Etapa 4F: a última escolha (cor, nível e tempo) fica guardada no aparelho e volta ao reabrir o app.
+// Enquanto o app está aberto, a cópia em memória vale; a guardada só é aplicada se o usuário ainda não mexeu.
 const lastSetup = { color: 'w' as ColorChoice, level: 'casual', tc: 'none', min: '7', inc: '4' };
+let setupFromDevice = false;
 
 function describe(c: TimeControl | null): string {
   if (!c) return 'Sem pressa: você pode pausar e desfazer lances.';
@@ -103,7 +106,21 @@ export function Play() {
   const [min, setMin] = useState(lastSetup.min);
   const [inc, setInc] = useState(lastSetup.inc);
   const [sound, setSound] = useState(soundsEnabled);
+  const touched = useRef(false);
   useEffect(() => subscribePlay(() => setSt(getPlayState())), []);
+  useEffect(() => {
+    if (setupFromDevice) return;
+    let alive = true;
+    void getPlaySetup().then((p) => {
+      if (!setupFromDevice) { setupFromDevice = true; Object.assign(lastSetup, p); }
+      if (!alive || touched.current) return;
+      const l = lastSetup;
+      setColor(l.color); setLevel(l.level); setTc(l.tc); setMin(l.min); setInc(l.inc);
+    });
+    return () => { alive = false; };
+  }, []);
+  /** qualquer escolha do usuário vale mais que a guardada (que pode chegar um instante depois) */
+  const pick = <T,>(f: (v: T) => void) => (v: T) => { touched.current = true; f(v); };
   useEffect(() => { void loadSoundSetting(); return subscribeSounds(() => setSound(soundsEnabled())); }, []);
   const clock = st.game?.clock ?? null;
   const now = useNow(clock, st.version);
@@ -124,15 +141,15 @@ export function Play() {
           <h2>Sua cor</h2>
           <div className="seg" role="radiogroup" aria-label="Sua cor">
             {([['w', 'Brancas'], ['b', 'Pretas'], ['sorteio', 'Sortear']] as const).map(([v, l]) =>
-              <button key={v} role="radio" aria-checked={color === v} className={color === v ? 'on' : ''} onClick={() => setColor(v)} data-color={v}>{l}</button>)}
+              <button key={v} role="radio" aria-checked={color === v} className={color === v ? 'on' : ''} onClick={() => pick(setColor)(v)} data-color={v}>{l}</button>)}
           </div>
           <h2><Icon name="relogio" size={18} /> Tempo</h2>
-          <TimePicker tc={tc} setTc={setTc} min={min} setMin={setMin} inc={inc} setInc={setInc} error={custom && !custom.ok ? custom.error : null} />
+          <TimePicker tc={tc} setTc={pick(setTc)} min={min} setMin={pick(setMin)} inc={inc} setInc={pick(setInc)} error={custom && !custom.ok ? custom.error : null} />
           <p className="muted sm tc-desc" data-testid="tc-desc">{invalid ? 'Corrija o tempo personalizado para começar.' : describe(control)}</p>
           <h2>Nível do computador <span className="badge">provisório</span></h2>
           <div className="levels" role="radiogroup" aria-label="Nível">
             {LEVELS.map((l) => (
-              <button key={l.id} role="radio" aria-checked={level === l.id} className={'level' + (level === l.id ? ' on' : '')} onClick={() => setLevel(l.id)} data-level={l.id}>
+              <button key={l.id} role="radio" aria-checked={level === l.id} className={'level' + (level === l.id ? ' on' : '')} onClick={() => pick(setLevel)(l.id)} data-level={l.id}>
                 <b>{l.label}</b><small>{l.description}</small>
               </button>
             ))}
@@ -140,6 +157,7 @@ export function Play() {
           <p className="muted sm">Os níveis serão calibrados na Fase 5 para jogar de forma mais humana.</p>
           <button className="btn primary big" disabled={invalid} onClick={() => {
             Object.assign(lastSetup, { color, level, tc, min, inc });
+            void savePlaySetup({ color, level, tc, min, inc });
             startGame(color, level, control); window.scrollTo(0, 0);
           }} data-testid="start-game">Começar partida{control ? ` · ${control.label}` : ''}</button>
         </div>

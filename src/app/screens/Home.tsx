@@ -10,6 +10,7 @@ import type { GameRecord } from '../../modules/storage/index.ts';
 import type { ThemeChoice } from '../theme.ts';
 import { isTestMode } from '../testHooks.ts';
 import { getPlayState, subscribePlay } from '../playStore.ts';
+import { fullMoves } from '../../modules/history/index.ts';
 
 interface EngineState { status: 'carregando' | 'pronto' | 'erro'; name?: string; detail?: string }
 
@@ -62,7 +63,7 @@ export function Home({ st, onSaveTest, onTheme, theme }: { st: StorageState; onS
       {last && (
         <article className="card last-game" data-testid="last-game">
           <h2>Última partida</h2>
-          <p className="sm">{new Date(last.date).toLocaleString('pt-BR')} · {last.moves.length} lances · {RESULT[last.result ?? '*'] ?? last.result}</p>
+          <p className="sm">{new Date(last.date).toLocaleString('pt-BR')} · {fullMoves(last.moves.length)} lances · {RESULT[last.result ?? '*'] ?? last.result}</p>
           <button className="btn" onClick={() => go('analisar', { jogo: last.id })}>Analisar esta partida</button>
         </article>
       )}
@@ -85,6 +86,8 @@ export function Home({ st, onSaveTest, onTheme, theme }: { st: StorageState; onS
         <article className="card mobile-only">
           <h2>Tema</h2>
           <button className="btn" onClick={onTheme}><Icon name={theme === 'claro' ? 'sol' : 'lua'} /> Tema: {theme === 'auto' ? 'automático' : theme}</button>
+          {/* etapa 4F: no celular a barra inferior não tem Configurações; o caminho fica aqui */}
+          <button className="btn" onClick={() => go('config')} data-testid="go-settings"><Icon name="config" /> Configurações</button>
         </article>
       </div>
     </section>

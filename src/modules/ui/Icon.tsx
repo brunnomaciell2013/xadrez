@@ -24,7 +24,9 @@ const P: Record<string, string> = {
   relogio: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M12 9v4l2.5 1.5 M10 2h4',
   pausa: 'M9 5v14 M15 5v14', play: 'M7 4l13 8-13 8z',
   somOn: 'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11',
-  somOff: 'M4 9h4l5-4v14l-5-4H4z M16 9l5 6 M21 9l-5 6'
+  somOff: 'M4 9h4l5-4v14l-5-4H4z M16 9l5 6 M21 9l-5 6',
+  // etapa 4F (Minhas partidas)
+  lixeira: 'M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3'
 };
 export function Icon({ name, size = 22 }: { name: string; size?: number }) {
   return <svg className="ico" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[name] ?? ''} /></svg>;
